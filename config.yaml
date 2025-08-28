@@ -1,5 +1,6 @@
 data_folder_path: 'data'
 training_results_folder_path: 'training_results'
+test_results_folder_path: 'test_results'
 data_analysis_results_folder_path: 'data_analysis_results'
 zip_path: 'data/data.zip'
 data_url: 'https://raw.githubusercontent.com/zcakhaa/DeepLOB-Deep-Convolutional-Neural-Networks-for-Limit-Order-Books/master/data/data.zip'

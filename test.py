@@ -1,4 +1,5 @@
 import os
+import shutil
 import yaml
 import torch
 import numpy as np
@@ -10,6 +11,11 @@ os.environ['CUDA_VISIBLE_DEVICES'] = '1'
 
 with open("config.yaml", "r") as file:
     config = yaml.safe_load(file)
+
+if os.path.exists(config['test_results_folder_path']):
+    shutil.rmtree(config['test_results_folder_path'])
+
+os.makedirs(config['test_results_folder_path'])
 
 if config['use_gpu']:
     if torch.cuda.is_available():
@@ -61,3 +67,11 @@ all_predictions = np.concatenate(all_predictions)
 
 print(f'\nAccuracy score:\n{accuracy_score(all_targets, all_predictions)}')
 print(f'\nClassification report:\n\n{classification_report(all_targets, all_predictions, target_names=target_names, digits=4)}')
+
+# Write all the results in a txt file in the test folder path
+with open(os.path.join(config['test_results_folder_path'], 'results.txt'), 'w') as f:
+    f.write('Test results\n')
+    f.write('================\n')
+    f.write(f'Number of elements in the dataset: {len(dataset_test)}\n')
+    f.write(f'Accuracy score: {accuracy_score(all_targets, all_predictions)}\n')
+    f.write(f'Classification report:\n\n{classification_report(all_targets, all_predictions, target_names=target_names, digits=4)}\n')
