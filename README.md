@@ -1,6 +1,6 @@
 # Spectral DeepLOB
 
-This repository contains the implementation of the Spectral DeepLOB model for limit order book (LOB) data. The main test dataset for this project is the *FI-2010 dataset*, in line with the original [DeepLOB paper](https://arxiv.org/abs/1808.03668).
+This repository contains the implementation of the Spectral DeepLOB model for limit order book (LOB) data. The main test dataset for this project is the *FI-2010 dataset*, in line with the original [DeepLOB paper](https://arxiv.org/abs/1808.03668). Visit the [original GitHub repository of the DeepLOB project](https://github.com/zcakhaa/DeepLOB-Deep-Convolutional-Neural-Networks-for-Limit-Order-Books) for additional information.
 
 ## Introduction
 
