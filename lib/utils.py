@@ -158,8 +158,7 @@ def train_and_validate(model, criterion, optimizer, train_loader, validation_loa
             print(f'Patience left: {patience_left}')
 
         dt = datetime.now() - t0
-        print(f'Epoch {it+1}/{epochs}, Train Loss: {train_loss:.4f}, \
-          Validation Loss: {validation_loss:.4f}, Duration: {dt}, Best Val Epoch: {best_validation_epoch+1}')
+        print(f'Epoch {it+1}/{epochs}, Train Loss: {train_loss:.4f}, Val Loss: {validation_loss:.4f}, Duration: {dt}, Best Val Epoch: {best_validation_epoch+1}')
 
     # Save train losses and validation losses as csv
     np.savetxt(os.path.join(results_folder_path, f'train_losses.csv'), train_losses, delimiter=',')
