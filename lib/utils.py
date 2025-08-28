@@ -5,7 +5,6 @@ import numpy as np
 from datetime import datetime
 from torch.utils.data import Dataset
 from torch.nn import functional as F
-from tqdm import tqdm
 
 def prepare_x(data):
     '''
@@ -101,11 +100,13 @@ def train_and_validate(model, criterion, optimizer, train_loader, validation_loa
         if np.abs(best_validation_epoch - it) > patience:
             print(f'Early stopping triggered. No improvement for {patience} epochs, stopping at epoch {it+1}')
             break
+        else:
+            print(f'Patience left: {patience - np.abs(best_validation_epoch - it)}')
 
         model.train()
         t0 = datetime.now()
         train_loss_list = []
-        for inputs, targets in tqdm(train_loader, desc=f"Training Epoch {it+1}/{epochs}"):
+        for inputs, targets in train_loader:
             # move data to GPU
             inputs, targets = inputs.to(device, dtype=torch.float), targets.to(device, dtype=torch.int64)
             # print("inputs.shape:", inputs.shape)

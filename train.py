@@ -51,7 +51,13 @@ print('Creating the dataloaders...')
 train_loader = torch.utils.data.DataLoader(dataset=dataset_train, batch_size=config['batch_size'], shuffle=True)
 val_loader = torch.utils.data.DataLoader(dataset=dataset_val, batch_size=config['batch_size'], shuffle=False)
 
-model = models.deeplob(y_len = dataset_train.num_classes, device=device)
+if config['spectral']:
+    print('Using Spectral Deeplob model')
+    model = models.SpectralDeeplob(y_len = dataset_train.num_classes, device=device)
+else:
+    print('Using DeepLOB model')
+    model = models.Deeplob(y_len = dataset_train.num_classes, device=device)
+
 model.to(device)
 
 criterion = nn.CrossEntropyLoss()

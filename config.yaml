@@ -5,8 +5,9 @@ data_analysis_results_folder_path: 'data_analysis_results'
 zip_path: 'data/data.zip'
 data_url: 'https://raw.githubusercontent.com/zcakhaa/DeepLOB-Deep-Convolutional-Neural-Networks-for-Limit-Order-Books/master/data/data.zip'
 use_gpu: true
-batch_size: 64
+spectral: false
+batch_size: 256 # Original value in DeepLOB paper: 64
 future_window_class: 4 # 1 = 10, 2 = 20, 3 = 30, 4 = 50, 5 = 100
 learning_rate: 0.0001
-epochs: 100
+epochs: 50
 patience: 10

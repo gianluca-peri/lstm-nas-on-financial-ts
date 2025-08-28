@@ -58,6 +58,13 @@ class SimpleLSTM(nn.Module):
     def __init__(self, input_size, hidden_size, batch_first=False):
         """
         Initializes the SimpleLSTM layer.
+
+        Args:
+            input_size (int): The number of expected features in the input `x`.
+            hidden_size (int): The number of features in the hidden state `h`.
+            batch_first (bool): If True, then the input and output tensors are
+                                provided as (batch, seq, feature). Default: False
+                                (seq, batch, feature).
         """
         super(SimpleLSTM, self).__init__()
         self.input_size = input_size
@@ -68,7 +75,6 @@ class SimpleLSTM(nn.Module):
     def forward(self, x, initial_states=None):
         """
         Defines the forward pass of the LSTM layer.
-
         """
         # 1. Determine sequence length and batch size from input tensor
         if self.batch_first:
@@ -83,7 +89,18 @@ class SimpleLSTM(nn.Module):
             h_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
             c_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
         else:
-            h_t, c_t = initial_states
+            h_0, c_0 = initial_states
+            # Handle the common case where initial states have an extra dimension
+            # for num_layers, which we squeeze to make it compatible with the cell.
+            if h_0.dim() == 3:
+                h_t = h_0.squeeze(0)
+            else:
+                h_t = h_0
+            
+            if c_0.dim() == 3:
+                c_t = c_0.squeeze(0)
+            else:
+                c_t = c_0
 
         # 3. Loop through the sequence and apply the cell
         outputs = []
@@ -118,22 +135,22 @@ class SpectralLSTMCell(nn.Module):
             input_size (int): The number of expected features in the input `x`.
             hidden_size (int): The number of features in the hidden state `h`.
         """
-        super(SimpleLSTMCell, self).__init__()
+        super(SpectralLSTMCell, self).__init__()
         self.input_size = input_size
         self.hidden_size = hidden_size
 
         self.spectral_input_dim = input_size + hidden_size + 1 # +1 for bias neuron
         self.spectral_hidden_dim = spectral_hidden_size
-        self.spectra_output_dim = hidden_size * 4
+        self.spectral_output_dim = hidden_size * 4
 
-        self.varphi1 = nn.Parameter(torch.empty(self.hidden_dim, self.input_dim), requires_grad=True)
-        self.varphi2 = nn.Parameter(torch.empty(self.output_dim, self.hidden_dim), requires_grad=True)
+        self.varphi1 = nn.Parameter(torch.empty(self.spectral_hidden_dim, self.spectral_input_dim), requires_grad=True)
+        self.varphi2 = nn.Parameter(torch.empty(self.spectral_output_dim, self.spectral_hidden_dim), requires_grad=True)
 
-        self.l1_diag = nn.Parameter(torch.empty(self.input_dim), requires_grad=True)
-        self.l2_diag = nn.Parameter(torch.empty(self.hidden_dim), requires_grad=True)
-        self.l3_diag = nn.Parameter(torch.empty(self.output_dim), requires_grad=True)
+        self.l1_diag = nn.Parameter(torch.empty(self.spectral_input_dim), requires_grad=True)
+        self.l2_diag = nn.Parameter(torch.empty(self.spectral_hidden_dim), requires_grad=True)
+        self.l3_diag = nn.Parameter(torch.empty(self.spectral_output_dim), requires_grad=True)
 
-        self.activation = nn.ReLU()
+        self.spectral_activation = nn.ReLU()
 
         nn.init.xavier_uniform_(self.varphi1)
         nn.init.xavier_uniform_(self.varphi2)
@@ -159,8 +176,8 @@ class SpectralLSTMCell(nn.Module):
         W32 = self.varphi2 * self.l2_diag.unsqueeze(0) - self.l3_diag.unsqueeze(1) * self.varphi2
         W31 = (self.varphi2 * self.l2_diag.unsqueeze(0) - self.l3_diag.unsqueeze(1) * self.varphi2) @ self.varphi1
         # apply spectral pass
-        middle_activations = self.spectral_activ(torch.matmul(W21, combined.t()))
-        output = torch.matmul(W31, x.t()) + torch.matmul(W32, middle_activations)
+        middle_activations = self.spectral_activation(torch.matmul(W21, combined.t()))
+        output = torch.matmul(W31, combined.t()) + torch.matmul(W32, middle_activations)
         all_gates = output.t()
 
         i, f, g, o = torch.chunk(all_gates, 4, dim=1)
@@ -177,23 +194,32 @@ class SpectralLSTMCell(nn.Module):
     
 class SpectralLSTM(nn.Module):
     """
-    A simple implementation of a full Spectral LSTM layer.
+    A simple implementation of a full LSTM layer.
+
+    This class wraps the SimpleLSTMCell to process an entire sequence of data.
+    It includes the `batch_first` option to control the dimension order of the
+    input and output tensors.
     """
-    
-    def __init__(self, input_size, hidden_size, spectral_layer_size, batch_first=False):
+    def __init__(self, input_size, hidden_size, spectral_hidden_size, batch_first=False):
         """
-        Initializes the SpectralLSTM layer.
+        Initializes the SimpleLSTM layer.
+
+        Args:
+            input_size (int): The number of expected features in the input `x`.
+            hidden_size (int): The number of features in the hidden state `h`.
+            batch_first (bool): If True, then the input and output tensors are
+                                provided as (batch, seq, feature). Default: False
+                                (seq, batch, feature).
         """
         super(SpectralLSTM, self).__init__()
         self.input_size = input_size
         self.hidden_size = hidden_size
         self.batch_first = batch_first
-        self.cell = SpectralLSTMCell(input_size, hidden_size, spectral_layer_size)
+        self.cell = SpectralLSTMCell(input_size, hidden_size, spectral_hidden_size)
 
     def forward(self, x, initial_states=None):
         """
         Defines the forward pass of the LSTM layer.
-
         """
         # 1. Determine sequence length and batch size from input tensor
         if self.batch_first:
@@ -208,7 +234,18 @@ class SpectralLSTM(nn.Module):
             h_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
             c_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
         else:
-            h_t, c_t = initial_states
+            h_0, c_0 = initial_states
+            # Handle the common case where initial states have an extra dimension
+            # for num_layers, which we squeeze to make it compatible with the cell.
+            if h_0.dim() == 3:
+                h_t = h_0.squeeze(0)
+            else:
+                h_t = h_0
+            
+            if c_0.dim() == 3:
+                c_t = c_0.squeeze(0)
+            else:
+                c_t = c_0
 
         # 3. Loop through the sequence and apply the cell
         outputs = []

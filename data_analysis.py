@@ -15,6 +15,10 @@ os.makedirs(config['data_analysis_results_folder_path'])
 train_losses = np.loadtxt(f"{config['training_results_folder_path']}/train_losses.csv", delimiter=',')
 val_losses = np.loadtxt(f"{config['training_results_folder_path']}/validation_losses.csv", delimiter=',')
 
+# Remove all the 0 elements since they correspond to early stopping
+train_losses = train_losses[train_losses != 0]
+val_losses = val_losses[val_losses != 0]
+
 plt.plot(train_losses, label='Train Loss')
 plt.plot(val_losses, label='Validation Loss')
 plt.xlabel('Epoch')
