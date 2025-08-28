@@ -6,10 +6,11 @@ import torch
 from torch import nn
 import numpy as np
 
-
 from helpers import Dataset
 from helpers import models
 from helpers.utils import train_and_validate
+
+os.environ['CUDA_VISIBLE_DEVICES'] = '1'
 
 # Loading the config
 with open("config.yaml", "r") as file:
@@ -25,8 +26,14 @@ if not os.path.exists(config['data_folder_path']):
     with zipfile.ZipFile(config['zip_path'], 'r') as zip_ref:
         zip_ref.extractall(config['data_folder_path'])
 
-device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-print('Using device:', device)
+if config['use_gpu']:
+    if torch.cuda.is_available():
+        device = torch.device('cuda')
+        print('Using GPU')
+    else:
+        raise Exception('No GPU found. Exiting.')
+else:
+    device = torch.device('cpu')
 
 data = np.loadtxt(os.path.join(config['data_folder_path'], 'Train_Dst_NoAuction_DecPre_CF_7.txt'))
 train = data[:, :int(np.floor(data.shape[1] * 0.8))]
@@ -58,6 +65,7 @@ train_and_validate(
     train_loader,
     val_loader,
     epochs=config['epochs'],
+    patience=config['patience'],
     device=device,
     results_folder_path=config['training_results_folder_path']
 )

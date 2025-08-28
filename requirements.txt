@@ -4,6 +4,7 @@ filelock==3.13.1
 fonttools==4.59.2
 fsspec==2024.6.1
 Jinja2==3.1.4
+joblib==1.5.2
 kiwisolver==1.4.9
 MarkupSafe==3.0.2
 matplotlib==3.10.5
@@ -29,9 +30,12 @@ pillow==11.3.0
 pyparsing==3.2.3
 python-dateutil==2.9.0.post0
 PyYAML==6.0.2
+scikit-learn==1.7.1
+scipy==1.16.1
 setuptools==78.1.1
 six==1.17.0
 sympy==1.13.3
+threadpoolctl==3.6.0
 torch==2.8.0+cu126
 tqdm==4.67.1
 triton==3.4.0

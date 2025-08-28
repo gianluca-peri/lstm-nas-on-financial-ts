@@ -1,4 +1,5 @@
 import os
+import shutil
 import torch
 import numpy as np
 from datetime import datetime
@@ -82,18 +83,25 @@ class Dataset(Dataset):
         return self.x[index], self.y[index]
 
 # A function to encapsulate the training loop
-def train_and_validate(model, criterion, optimizer, train_loader, validation_loader, epochs, device, results_folder_path):
+def train_and_validate(model, criterion, optimizer, train_loader, validation_loader, epochs, patience, device, results_folder_path):
     
     train_losses = np.zeros(epochs)
     validation_losses = np.zeros(epochs)
     best_validation_loss = np.inf
     best_validation_epoch = 0
 
-    if not os.path.exists(results_folder_path):
-        os.makedirs(results_folder_path)
+    if os.path.exists(results_folder_path):
+        shutil.rmtree(results_folder_path)
+
+    os.makedirs(results_folder_path)
 
     for it in range(epochs):
-        
+
+        # Implement early stopping
+        if np.abs(best_validation_epoch - it) > patience:
+            print(f'Early stopping triggered. No improvement for {patience} epochs, stopping at epoch {it+1}')
+            break
+
         model.train()
         t0 = datetime.now()
         train_loss_list = []
