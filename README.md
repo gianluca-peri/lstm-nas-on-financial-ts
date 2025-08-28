@@ -1,6 +1,10 @@
 # Spectral DeepLOB
 
+This repository contains the implementation of the Spectral DeepLOB model for limit order book (LOB) data. The main test dataset for this project is the *FI-2010 dataset*, in line with the original [DeepLOB paper](https://arxiv.org/abs/1808.03668).
+
 ## Introduction
+
+The Spectral DeepLOB model leverages a Spectral LSTM architecture to augment the performances of the standard DeepLOB model.
 
 ## How to use
 
