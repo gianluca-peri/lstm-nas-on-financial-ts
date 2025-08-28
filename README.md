@@ -19,3 +19,14 @@ python train.py
 *Be careful:* There is an `os.environ['CUDA_VISIBLE_DEVICES']` line in both `train.py` and `test.py` scripts. Make sure to select the appropriate GPU device for your machine (usually 0 will be fine).
 
 You can customize the training process by modifying the `config.yaml` file, where you can change parameters such as the learning rate, batch size, and number of epochs.
+
+After training, you can evaluate the model's performance on the test set by running the `test.py` script:
+
+```bash
+python test.py
+```
+And you can also perform additional analysis on the results through the `data_analysis.py` script:
+
+```bash
+python data_analysis.py
+```
