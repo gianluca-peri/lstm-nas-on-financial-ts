@@ -116,7 +116,7 @@ def train_and_validate(model, criterion, optimizer, train_loader, validation_loa
             if spectral:
                 spectral_reg = 0
                 for name, param in model.lstm.cell.named_parameters():
-                    if 'l1_diag' in name or 'l2_diag' in name:
+                    if 'l2_diag' in name:
                         spectral_reg += torch.abs(param).sum()
                 loss += 0.0001 * spectral_reg
 

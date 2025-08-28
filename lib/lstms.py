@@ -127,7 +127,7 @@ class SpectralLSTMCell(nn.Module):
     built-in `nn.LSTM` or `nn.LSTMCell` from PyTorch, allowing for a
     clearer view of the underlying computations.
     """
-    def __init__(self, input_size, hidden_size, spectral_hidden_size):
+    def __init__(self, input_size, hidden_size):
         """
         Initializes the SimpleLSTMCell.
 
@@ -140,13 +140,12 @@ class SpectralLSTMCell(nn.Module):
         self.hidden_size = hidden_size
 
         self.spectral_input_dim = input_size + hidden_size + 1 # +1 for bias neuron
-        self.spectral_hidden_dim = spectral_hidden_size
+        self.spectral_hidden_dim = hidden_size * 8
         self.spectral_output_dim = hidden_size * 4
 
         self.varphi1 = nn.Parameter(torch.empty(self.spectral_hidden_dim, self.spectral_input_dim), requires_grad=True)
         self.varphi2 = nn.Parameter(torch.empty(self.spectral_output_dim, self.spectral_hidden_dim), requires_grad=True)
 
-        self.l1_diag = nn.Parameter(torch.empty(self.spectral_input_dim), requires_grad=False)
         self.l2_diag = nn.Parameter(torch.empty(self.spectral_hidden_dim), requires_grad=True)
         self.l3_diag = nn.Parameter(torch.empty(self.spectral_output_dim), requires_grad=True)
 
@@ -156,7 +155,6 @@ class SpectralLSTMCell(nn.Module):
         nn.init.xavier_uniform_(self.varphi2)
 
         with torch.no_grad():
-            self.l1_diag.fill_(0.)
             self.l2_diag.fill_(0.)
             self.l3_diag.fill_(1.)
 
@@ -172,7 +170,7 @@ class SpectralLSTMCell(nn.Module):
         ones = torch.ones(combined.size(0), 1, device=x.device)
         combined = torch.cat([combined, ones], dim=1)
         # spectral weights via broadcasting
-        W21 = self.varphi1 * self.l1_diag.unsqueeze(0) - self.l2_diag.unsqueeze(1) * self.varphi1
+        W21 = -self.l2_diag.unsqueeze(1) * self.varphi1
         W32 = self.varphi2 * self.l2_diag.unsqueeze(0) - self.l3_diag.unsqueeze(1) * self.varphi2
         W31 = (self.varphi2 * self.l2_diag.unsqueeze(0) - self.l3_diag.unsqueeze(1) * self.varphi2) @ self.varphi1
         # apply spectral pass
@@ -200,7 +198,7 @@ class SpectralLSTM(nn.Module):
     It includes the `batch_first` option to control the dimension order of the
     input and output tensors.
     """
-    def __init__(self, input_size, hidden_size, spectral_hidden_size, batch_first=False):
+    def __init__(self, input_size, hidden_size, batch_first=False):
         """
         Initializes the SimpleLSTM layer.
 
@@ -215,7 +213,7 @@ class SpectralLSTM(nn.Module):
         self.input_size = input_size
         self.hidden_size = hidden_size
         self.batch_first = batch_first
-        self.cell = SpectralLSTMCell(input_size, hidden_size, spectral_hidden_size)
+        self.cell = SpectralLSTMCell(input_size, hidden_size)
 
     def forward(self, x, initial_states=None):
         """

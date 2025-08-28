@@ -166,7 +166,7 @@ class SpectralDeeplob(nn.Module):
         )
         
         # lstm layers
-        self.lstm = SpectralLSTM(input_size=192, hidden_size=64, spectral_hidden_size=128, batch_first=True)
+        self.lstm = SpectralLSTM(input_size=192, hidden_size=64, batch_first=True)
         self.fc1 = nn.Linear(64, self.y_len)
 
     def forward(self, x):

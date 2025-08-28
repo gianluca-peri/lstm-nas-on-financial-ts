@@ -1,6 +1,7 @@
 data/
 training_results/
 data_analysis_results/
+test_results/
 lib/__pycache__/
 train_log.txt
 Previous_Results/
