@@ -72,6 +72,7 @@ train_and_validate(
     val_loader,
     epochs=config['epochs'],
     patience=config['patience'],
+    spectral=config['spectral'],
     device=device,
     results_folder_path=config['training_results_folder_path']
 )

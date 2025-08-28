@@ -82,7 +82,7 @@ class Dataset(Dataset):
         return self.x[index], self.y[index]
 
 # A function to encapsulate the training loop
-def train_and_validate(model, criterion, optimizer, train_loader, validation_loader, epochs, patience, device, results_folder_path):
+def train_and_validate(model, criterion, optimizer, train_loader, validation_loader, epochs, patience, spectral, device, results_folder_path):
     
     train_losses = np.zeros(epochs)
     validation_losses = np.zeros(epochs)
@@ -111,6 +111,15 @@ def train_and_validate(model, criterion, optimizer, train_loader, validation_loa
             # print("done getting model output")
             # print("outputs.shape:", outputs.shape, "targets.shape:", targets.shape)
             loss = criterion(outputs, targets)
+            
+            # Add spectral (L1) regularization term if the model is spectral
+            if spectral:
+                spectral_reg = 0
+                for name, param in model.lstm.cell.named_parameters():
+                    if 'l1_diag' in name or 'l2_diag' in name:
+                        spectral_reg += torch.abs(param).sum()
+                loss += 0.00001 * spectral_reg
+
             # Backward and optimize
             # print("about to optimize")
             loss.backward()
@@ -150,7 +159,7 @@ def train_and_validate(model, criterion, optimizer, train_loader, validation_loa
 
         dt = datetime.now() - t0
         print(f'Epoch {it+1}/{epochs}, Train Loss: {train_loss:.4f}, \
-          Validation Loss: {validation_loss:.4f}, Duration: {dt}, Best Val Epoch: {best_validation_epoch}')
+          Validation Loss: {validation_loss:.4f}, Duration: {dt}, Best Val Epoch: {best_validation_epoch-1}')
 
     # Save train losses and validation losses as csv
     np.savetxt(os.path.join(results_folder_path, f'train_losses.csv'), train_losses, delimiter=',')

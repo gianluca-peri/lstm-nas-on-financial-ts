@@ -1,6 +1,7 @@
 import os
 import shutil
 import yaml
+import torch
 from matplotlib import pyplot as plt
 import numpy as np
 
@@ -26,3 +27,15 @@ plt.ylabel('Loss')
 plt.legend()
 plt.title('Training and Validation Loss')
 plt.savefig(os.path.join(config['data_analysis_results_folder_path'], 'loss_curve.png'))
+plt.clf()
+
+if config['spectral']:
+    model = torch.load(f"{config['training_results_folder_path']}/best_val_model_pytorch", weights_only=False)
+    for name, param in model.lstm.cell.named_parameters():
+        if 'l2_diag' in name or 'l3_diag' in name:
+            plt.hist(param.detach().cpu().numpy(), bins=50, alpha=0.5, label=name)
+    plt.title('Spectral Model Parameters Distribution')
+    plt.xlabel('Value')
+    plt.ylabel('Frequency')
+    plt.legend()
+    plt.savefig(os.path.join(config['data_analysis_results_folder_path'], 'spectral_params_distribution.png'))

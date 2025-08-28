@@ -146,7 +146,7 @@ class SpectralLSTMCell(nn.Module):
         self.varphi1 = nn.Parameter(torch.empty(self.spectral_hidden_dim, self.spectral_input_dim), requires_grad=True)
         self.varphi2 = nn.Parameter(torch.empty(self.spectral_output_dim, self.spectral_hidden_dim), requires_grad=True)
 
-        self.l1_diag = nn.Parameter(torch.empty(self.spectral_input_dim), requires_grad=True)
+        self.l1_diag = nn.Parameter(torch.empty(self.spectral_input_dim), requires_grad=False)
         self.l2_diag = nn.Parameter(torch.empty(self.spectral_hidden_dim), requires_grad=True)
         self.l3_diag = nn.Parameter(torch.empty(self.spectral_output_dim), requires_grad=True)
 
