@@ -5,7 +5,7 @@ import torch
 import numpy as np
 from sklearn.metrics import accuracy_score, classification_report
 
-from helpers import Dataset
+from lib import Dataset
 
 os.environ['CUDA_VISIBLE_DEVICES'] = '1'
 

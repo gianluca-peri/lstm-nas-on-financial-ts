@@ -6,9 +6,9 @@ import torch
 from torch import nn
 import numpy as np
 
-from helpers import Dataset
-from helpers import models
-from helpers.utils import train_and_validate
+from lib import Dataset
+from lib import models
+from lib.utils import train_and_validate
 
 os.environ['CUDA_VISIBLE_DEVICES'] = '1'
 
