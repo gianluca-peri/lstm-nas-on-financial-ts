@@ -96,13 +96,6 @@ def train_and_validate(model, criterion, optimizer, train_loader, validation_loa
 
     for it in range(epochs):
 
-        # Implement early stopping
-        if np.abs(best_validation_epoch - it) > patience:
-            print(f'Early stopping triggered. No improvement for {patience} epochs, stopping at epoch {it+1}')
-            break
-        else:
-            print(f'Patience left: {patience - np.abs(best_validation_epoch - it)}')
-
         model.train()
         t0 = datetime.now()
         train_loss_list = []
@@ -144,6 +137,16 @@ def train_and_validate(model, criterion, optimizer, train_loader, validation_loa
             best_validation_loss = validation_loss
             best_validation_epoch = it
             print('model saved')
+
+        # Implement early stopping
+        epochs_since_improvement = it - best_validation_epoch
+    
+        if epochs_since_improvement > patience:
+            print(f'Early stopping triggered. No improvement for {patience} epochs, stopping at epoch {it+1}')
+            break
+        else:
+            patience_left = patience - epochs_since_improvement
+            print(f'Patience left: {patience_left}')
 
         dt = datetime.now() - t0
         print(f'Epoch {it+1}/{epochs}, Train Loss: {train_loss:.4f}, \
