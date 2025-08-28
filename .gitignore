@@ -1,3 +1,4 @@
 data/
 training_results/
+data_analysis_results/
 helpers/__pycache__/

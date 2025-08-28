@@ -82,12 +82,12 @@ class Dataset(Dataset):
         return self.x[index], self.y[index]
 
 # A function to encapsulate the training loop
-def train_and_validate(model, criterion, optimizer, train_loader, test_loader, epochs, device, results_folder_path):
+def train_and_validate(model, criterion, optimizer, train_loader, validation_loader, epochs, device, results_folder_path):
     
     train_losses = np.zeros(epochs)
-    test_losses = np.zeros(epochs)
-    best_test_loss = np.inf
-    best_test_epoch = 0
+    validation_losses = np.zeros(epochs)
+    best_validation_loss = np.inf
+    best_validation_epoch = 0
 
     if not os.path.exists(results_folder_path):
         os.makedirs(results_folder_path)
@@ -118,28 +118,28 @@ def train_and_validate(model, criterion, optimizer, train_loader, test_loader, e
         train_loss = np.mean(train_loss_list)
 
         model.eval()
-        test_loss_list = []
-        for inputs, targets in test_loader:
+        validation_loss_list = []
+        for inputs, targets in validation_loader:
             inputs, targets = inputs.to(device, dtype=torch.float), targets.to(device, dtype=torch.int64)      
             outputs = model(inputs)
             loss = criterion(outputs, targets)
-            test_loss_list.append(loss.item())
-        test_loss = np.mean(test_loss_list)
+            validation_loss_list.append(loss.item())
+        validation_loss = np.mean(validation_loss_list)
 
         # Save losses
         train_losses[it] = train_loss
-        test_losses[it] = test_loss
-        
-        if test_loss < best_test_loss:
+        validation_losses[it] = validation_loss
+
+        if validation_loss < best_validation_loss:
             torch.save(model, os.path.join(results_folder_path, 'best_val_model_pytorch'))
-            best_test_loss = test_loss
-            best_test_epoch = it
+            best_validation_loss = validation_loss
+            best_validation_epoch = it
             print('model saved')
 
         dt = datetime.now() - t0
         print(f'Epoch {it+1}/{epochs}, Train Loss: {train_loss:.4f}, \
-          Validation Loss: {test_loss:.4f}, Duration: {dt}, Best Val Epoch: {best_test_epoch}')
+          Validation Loss: {validation_loss:.4f}, Duration: {dt}, Best Val Epoch: {best_validation_epoch}')
 
-    # Save train losses and test losses as csv
+    # Save train losses and validation losses as csv
     np.savetxt(os.path.join(results_folder_path, f'train_losses.csv'), train_losses, delimiter=',')
-    np.savetxt(os.path.join(results_folder_path, f'test_losses.csv'), test_losses, delimiter=',')
+    np.savetxt(os.path.join(results_folder_path, f'validation_losses.csv'), validation_losses, delimiter=',')

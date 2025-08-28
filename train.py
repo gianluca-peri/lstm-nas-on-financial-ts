@@ -31,22 +31,18 @@ print('Using device:', device)
 data = np.loadtxt(os.path.join(config['data_folder_path'], 'Train_Dst_NoAuction_DecPre_CF_7.txt'))
 train = data[:, :int(np.floor(data.shape[1] * 0.8))]
 val = data[:, int(np.floor(data.shape[1] * 0.8)):]
-test = np.loadtxt(os.path.join(config['data_folder_path'], 'Test_Dst_NoAuction_DecPre_CF_7.txt'))
 
 print('Train, test, and validation datasets prepared.')
 print('Train shape:', train.shape)
 print('Validation shape:', val.shape)
-print('Test shape:', test.shape)
 
 print('Creating the datasets...')
 dataset_train = Dataset(data=train, k=config['future_window_class'], T=100)
 dataset_val = Dataset(data=val, k=config['future_window_class'], T=100)
-dataset_test = Dataset(data=test, k=config['future_window_class'], T=100)
 
 print('Creating the dataloaders...')
 train_loader = torch.utils.data.DataLoader(dataset=dataset_train, batch_size=config['batch_size'], shuffle=True)
 val_loader = torch.utils.data.DataLoader(dataset=dataset_val, batch_size=config['batch_size'], shuffle=False)
-test_loader = torch.utils.data.DataLoader(dataset=dataset_test, batch_size=config['batch_size'], shuffle=False)
 
 model = models.deeplob(y_len = dataset_train.num_classes, device=device)
 model.to(device)
@@ -55,7 +51,7 @@ criterion = nn.CrossEntropyLoss()
 optimizer = torch.optim.Adam(model.parameters(), lr=config['learning_rate'])
 
 print('Starting the training')
-train_losses, val_losses = train_and_validate(
+train_and_validate(
     model,
     criterion,
     optimizer,
