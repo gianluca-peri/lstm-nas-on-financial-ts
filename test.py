@@ -43,6 +43,8 @@ print('Number of 2 classes in the test dataset:', number_of_2_classes)
 test_loader = torch.utils.data.DataLoader(dataset=dataset_test, batch_size=config['batch_size'], shuffle=False)
 
 model = torch.load(os.path.join(config['training_results_folder_path'], 'best_val_model_pytorch'), weights_only=False)
+model.to(device)
+model.eval()
 
 all_targets = []
 all_predictions = []
