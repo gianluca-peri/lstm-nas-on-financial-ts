@@ -82,7 +82,7 @@ class Dataset(Dataset):
         return self.x[index], self.y[index]
 
 # A function to encapsulate the training loop
-def train_and_validate(model, criterion, optimizer, train_loader, validation_loader, epochs, patience, spectral, device, results_folder_path):
+def train_and_validate(model, criterion, optimizer, train_loader, validation_loader, epochs, patience, modeltype, device, results_folder_path):
     
     train_losses = np.zeros(epochs)
     validation_losses = np.zeros(epochs)
@@ -102,26 +102,23 @@ def train_and_validate(model, criterion, optimizer, train_loader, validation_loa
         for inputs, targets in train_loader:
             # move data to GPU
             inputs, targets = inputs.to(device, dtype=torch.float), targets.to(device, dtype=torch.int64)
-            # print("inputs.shape:", inputs.shape)
+            
             # zero the parameter gradients
             optimizer.zero_grad()
             # Forward pass
-            # print("about to get model output")
+            
             outputs = model(inputs)
-            # print("done getting model output")
-            # print("outputs.shape:", outputs.shape, "targets.shape:", targets.shape)
+            
             loss = criterion(outputs, targets)
             
-            # Add spectral (L1) regularization term if the model is spectral
-            if spectral:
+            #Add spectral (L1) regularization term if the model is spectral
+            if modeltype == 'spectraldeeplob' or modeltype == 'spectrallstm':
                 spectral_reg = 0
                 for name, param in model.lstm.cell.named_parameters():
                     if 'l2_diag' in name:
                         spectral_reg += torch.abs(param).sum()
                 loss += 0.0001 * spectral_reg
 
-            # Backward and optimize
-            # print("about to optimize")
             loss.backward()
             optimizer.step()
             train_loss_list.append(loss.item())

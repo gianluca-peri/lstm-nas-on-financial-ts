@@ -51,12 +51,20 @@ print('Creating the dataloaders...')
 train_loader = torch.utils.data.DataLoader(dataset=dataset_train, batch_size=config['batch_size'], shuffle=True)
 val_loader = torch.utils.data.DataLoader(dataset=dataset_val, batch_size=config['batch_size'], shuffle=False)
 
-if config['spectral']:
+if config['model'] == 'spectraldeeplob':
     print('Using Spectral Deeplob model')
     model = models.SpectralDeeplob(y_len = dataset_train.num_classes, device=device)
-else:
+elif config['model'] == 'deeplob':
     print('Using DeepLOB model')
     model = models.Deeplob(y_len = dataset_train.num_classes, device=device)
+elif config['model'] == 'spectrallstm':
+    print('Using Spectral LSTM model')
+    model = models.SpectralLSTMClassifier(input_size=192, hidden_size=64, output_size=dataset_train.num_classes)
+elif config['model'] == 'lstm':
+    print('Using Simple LSTM model')
+    model = models.SimpleLSTMClassifier(input_size=192, hidden_size=64, output_size=dataset_train.num_classes)
+else:
+    raise Exception('Unknown model selected in config.yaml. Exiting.')
 
 model.to(device)
 
@@ -72,7 +80,7 @@ train_and_validate(
     val_loader,
     epochs=config['epochs'],
     patience=config['patience'],
-    spectral=config['spectral'],
+    modeltype=config['model'],
     device=device,
     results_folder_path=config['training_results_folder_path']
 )

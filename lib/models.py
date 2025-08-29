@@ -3,6 +3,30 @@ from torch import nn
 
 from .lstms import SimpleLSTM, SpectralLSTM
 
+class SimpleLSTMClassifier(nn.Module):
+    def __init__(self, input_size, hidden_size, output_size):
+        super(SimpleLSTMClassifier, self).__init__()
+        self.lstm = nn.LSTM(input_size, hidden_size, batch_first=True)
+        self.fc = nn.Linear(hidden_size, output_size)
+
+    def forward(self, x):
+        x, _ = self.lstm(x)
+        x = x[:, -1, :]
+        x = self.fc(x)
+        return x
+
+class SpectralLSTMClassifier(nn.Module):
+    def __init__(self, input_size, hidden_size, output_size):
+        super(SpectralLSTMClassifier, self).__init__()
+        self.lstm = SpectralLSTM(input_size, hidden_size, batch_first=True)
+        self.fc = nn.Linear(hidden_size, output_size)
+
+    def forward(self, x):
+        x, _ = self.lstm(x)
+        x = x[:, -1, :]
+        x = self.fc(x)
+        return x
+
 class Deeplob(nn.Module):
     def __init__(self, y_len, device):
         super().__init__()
@@ -88,16 +112,14 @@ class Deeplob(nn.Module):
         
         x = torch.cat((x_inp1, x_inp2, x_inp3), dim=1)
         
-#         x = torch.transpose(x, 1, 2)
         x = x.permute(0, 2, 1, 3)
         x = torch.reshape(x, (-1, x.shape[1], x.shape[2]))
         
         x, _ = self.lstm(x, (h0, c0))
         x = x[:, -1, :]
         x = self.fc1(x)
-        forecast_y = torch.softmax(x, dim=1)
         
-        return forecast_y
+        return x
 
 class SpectralDeeplob(nn.Module):
     def __init__(self, y_len, device):
@@ -184,13 +206,11 @@ class SpectralDeeplob(nn.Module):
         
         x = torch.cat((x_inp1, x_inp2, x_inp3), dim=1)
         
-#         x = torch.transpose(x, 1, 2)
         x = x.permute(0, 2, 1, 3)
         x = torch.reshape(x, (-1, x.shape[1], x.shape[2]))
         
         x, _ = self.lstm(x, (h0, c0))
         x = x[:, -1, :]
         x = self.fc1(x)
-        forecast_y = torch.softmax(x, dim=1)
         
-        return forecast_y
+        return x

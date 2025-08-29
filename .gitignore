@@ -5,3 +5,4 @@ test_results/
 lib/__pycache__/
 train_log.txt
 Previous_Results/
+Previous_Results_softmaxxed/
