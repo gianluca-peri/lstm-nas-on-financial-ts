@@ -82,7 +82,7 @@ class Dataset(Dataset):
         return self.x[index], self.y[index]
 
 # A function to encapsulate the training loop
-def train_and_validate(model, criterion, optimizer, train_loader, validation_loader, epochs, patience, modeltype, device, results_folder_path):
+def train_and_validate(model, criterion, optimizer, train_loader, validation_loader, epochs, patience, device, results_folder_path):
     
     train_losses = np.zeros(epochs)
     validation_losses = np.zeros(epochs)
@@ -110,14 +110,6 @@ def train_and_validate(model, criterion, optimizer, train_loader, validation_loa
             outputs = model(inputs)
             
             loss = criterion(outputs, targets)
-            
-            #Add spectral (L1) regularization term if the model is spectral
-            if modeltype == 'spectraldeeplob' or modeltype == 'spectrallstm':
-                spectral_reg = 0
-                for name, param in model.lstm.cell.named_parameters():
-                    if 'l2_diag' in name:
-                        spectral_reg += torch.abs(param).sum()
-                loss += 0.0001 * spectral_reg
 
             loss.backward()
             optimizer.step()

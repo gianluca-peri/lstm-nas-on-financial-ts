@@ -86,7 +86,6 @@ train_and_validate(
     val_loader,
     epochs=config['epochs'],
     patience=config['patience'],
-    modeltype=config['model'],
     device=device,
     results_folder_path=config['training_results_folder_path']
 )
