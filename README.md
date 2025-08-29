@@ -8,10 +8,10 @@ The Spectral DeepLOB model leverages a Spectral LSTM architecture to augment the
 
 ## How to use
 
-After cloning the repository, run the following command to install the required packages:
+This project uses `Python 3.13.5`. After cloning the repository, run the following command to install the required packages:
 
 ```bash
-pip install -r requirements.txt
+pip3 install -r requirements.txt
 ```
 
 Then, run the `train.py` script to start training the model:
