@@ -6,10 +6,15 @@ from .lstms import SimpleLSTM, SpectralLSTM
 class SimpleLSTMClassifier(nn.Module):
     def __init__(self, input_size, hidden_size, output_size):
         super(SimpleLSTMClassifier, self).__init__()
-        self.lstm = nn.LSTM(input_size, hidden_size, batch_first=True)
+        self.lstm = SimpleLSTM(input_size, hidden_size, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
     def forward(self, x):
+        # Reshaping to make the data work with the LSTM architecture
+        # x is 4D here: (batch, channels, height, width)
+        # Collapse channel dimension
+        x = x.squeeze(1)
+        # x is now 3D: (batch, sequence_length, features)
         x, _ = self.lstm(x)
         x = x[:, -1, :]
         x = self.fc(x)
@@ -22,16 +27,20 @@ class SpectralLSTMClassifier(nn.Module):
         self.fc = nn.Linear(hidden_size, output_size)
 
     def forward(self, x):
+        # Reshaping to make the data work with the LSTM architecture
+        # x is 4D here: (batch, channels, height, width)
+        # Collapse channel dimension
+        x = x.squeeze(1)
+        # x is now 3D: (batch, sequence_length, features)
         x, _ = self.lstm(x)
         x = x[:, -1, :]
         x = self.fc(x)
         return x
 
 class Deeplob(nn.Module):
-    def __init__(self, y_len, device):
+    def __init__(self, y_len):
         super().__init__()
         self.y_len = y_len
-        self.device = device
         
         # convolution blocks
         self.conv1 = nn.Sequential(
@@ -98,9 +107,6 @@ class Deeplob(nn.Module):
         self.fc1 = nn.Linear(64, self.y_len)
 
     def forward(self, x):
-        # h0: (number of hidden layers, batch size, hidden size)
-        h0 = torch.zeros(1, x.size(0), 64).to(self.device)
-        c0 = torch.zeros(1, x.size(0), 64).to(self.device)
     
         x = self.conv1(x)
         x = self.conv2(x)
@@ -115,17 +121,16 @@ class Deeplob(nn.Module):
         x = x.permute(0, 2, 1, 3)
         x = torch.reshape(x, (-1, x.shape[1], x.shape[2]))
         
-        x, _ = self.lstm(x, (h0, c0))
+        x, _ = self.lstm(x)
         x = x[:, -1, :]
         x = self.fc1(x)
         
         return x
 
 class SpectralDeeplob(nn.Module):
-    def __init__(self, y_len, device):
+    def __init__(self, y_len):
         super().__init__()
         self.y_len = y_len
-        self.device = device
         
         # convolution blocks
         self.conv1 = nn.Sequential(
@@ -192,10 +197,7 @@ class SpectralDeeplob(nn.Module):
         self.fc1 = nn.Linear(64, self.y_len)
 
     def forward(self, x):
-        # h0: (number of hidden layers, batch size, hidden size)
-        h0 = torch.zeros(1, x.size(0), 64).to(self.device)
-        c0 = torch.zeros(1, x.size(0), 64).to(self.device)
-    
+
         x = self.conv1(x)
         x = self.conv2(x)
         x = self.conv3(x)
@@ -209,7 +211,7 @@ class SpectralDeeplob(nn.Module):
         x = x.permute(0, 2, 1, 3)
         x = torch.reshape(x, (-1, x.shape[1], x.shape[2]))
         
-        x, _ = self.lstm(x, (h0, c0))
+        x, _ = self.lstm(x)
         x = x[:, -1, :]
         x = self.fc1(x)
         

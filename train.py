@@ -53,16 +53,16 @@ val_loader = torch.utils.data.DataLoader(dataset=dataset_val, batch_size=config[
 
 if config['model'] == 'spectraldeeplob':
     print('Using Spectral Deeplob model')
-    model = models.SpectralDeeplob(y_len = dataset_train.num_classes, device=device)
+    model = models.SpectralDeeplob(y_len = dataset_train.num_classes)
 elif config['model'] == 'deeplob':
     print('Using DeepLOB model')
-    model = models.Deeplob(y_len = dataset_train.num_classes, device=device)
+    model = models.Deeplob(y_len = dataset_train.num_classes)
 elif config['model'] == 'spectrallstm':
     print('Using Spectral LSTM model')
-    model = models.SpectralLSTMClassifier(input_size=192, hidden_size=64, output_size=dataset_train.num_classes)
+    model = models.SpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
 elif config['model'] == 'lstm':
     print('Using Simple LSTM model')
-    model = models.SimpleLSTMClassifier(input_size=192, hidden_size=64, output_size=dataset_train.num_classes)
+    model = models.SimpleLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
 else:
     raise Exception('Unknown model selected in config.yaml. Exiting.')
 

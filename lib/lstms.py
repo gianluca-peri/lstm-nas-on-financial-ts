@@ -88,19 +88,6 @@ class SimpleLSTM(nn.Module):
         if initial_states is None:
             h_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
             c_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
-        else:
-            h_0, c_0 = initial_states
-            # Handle the common case where initial states have an extra dimension
-            # for num_layers, which we squeeze to make it compatible with the cell.
-            if h_0.dim() == 3:
-                h_t = h_0.squeeze(0)
-            else:
-                h_t = h_0
-            
-            if c_0.dim() == 3:
-                c_t = c_0.squeeze(0)
-            else:
-                c_t = c_0
 
         # 3. Loop through the sequence and apply the cell
         outputs = []
@@ -231,19 +218,6 @@ class SpectralLSTM(nn.Module):
         if initial_states is None:
             h_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
             c_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
-        else:
-            h_0, c_0 = initial_states
-            # Handle the common case where initial states have an extra dimension
-            # for num_layers, which we squeeze to make it compatible with the cell.
-            if h_0.dim() == 3:
-                h_t = h_0.squeeze(0)
-            else:
-                h_t = h_0
-            
-            if c_0.dim() == 3:
-                c_t = c_0.squeeze(0)
-            else:
-                c_t = c_0
 
         # 3. Loop through the sequence and apply the cell
         outputs = []
