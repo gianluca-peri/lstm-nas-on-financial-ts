@@ -29,7 +29,7 @@ plt.title('Training and Validation Loss')
 plt.savefig(os.path.join(config['data_analysis_results_folder_path'], 'loss_curve.png'))
 plt.clf()
 
-if config['spectral']:
+if config['model'] == 'spectraldeeplob' or config['model'] == 'spectrallstm':
     model = torch.load(f"{config['training_results_folder_path']}/best_val_model_pytorch", weights_only=False)
     for name, param in model.lstm.cell.named_parameters():
         if 'l2_diag' in name or 'l3_diag' in name:

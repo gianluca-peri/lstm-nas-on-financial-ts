@@ -70,7 +70,7 @@ number_of_model_parameters = sum(p.numel() for p in model.parameters())
 percentage_of_overparametrization = (number_of_model_parameters / len(dataset_train)) * 100
 
 print(f'Number of model parameters {number_of_model_parameters}')
-print(f'Percentage of overparametrization {percentage_of_overparametrization}%')
+print(f'Percentage of overparametrization {percentage_of_overparametrization:.2f}%')
 
 model.to(device)
 
