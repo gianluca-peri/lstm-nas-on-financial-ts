@@ -289,7 +289,7 @@ class HeavySpectralLSTMCell(nn.Module):
         # apply spectral pass
         layer2_activations = self.spectral_activation(torch.matmul(W21, combined.t()))
         layer3_activations = self.spectral_activation(torch.matmul(W31, combined.t()) + torch.matmul(W32, layer2_activations))
-        output = self.spectral_activation(torch.matmul(W41, combined.t()) + torch.matmul(W42, layer2_activations) + torch.matmul(W43, layer3_activations))
+        output = torch.matmul(W41, combined.t()) + torch.matmul(W42, layer2_activations) + torch.matmul(W43, layer3_activations)
         all_gates = output.t()
 
         i, f, g, o = torch.chunk(all_gates, 4, dim=1)
