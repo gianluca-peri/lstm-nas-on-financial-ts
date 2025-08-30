@@ -105,13 +105,19 @@ def train_and_validate(model, criterion, optimizer, train_loader, validation_loa
             
             # zero the parameter gradients
             optimizer.zero_grad()
+
             # Forward pass
-            
             outputs = model(inputs)
             
+            # Loss calculation
             loss = criterion(outputs, targets)
 
+            # Backward pass
             loss.backward()
+
+            #Implement gradient clipping
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+
             optimizer.step()
             train_loss_list.append(loss.item())
         # Get train loss and test loss
@@ -136,18 +142,18 @@ def train_and_validate(model, criterion, optimizer, train_loader, validation_loa
             best_validation_epoch = it
             print('model saved')
 
+        dt = datetime.now() - t0
+        print(f'Epoch {it+1}/{epochs}, Train Loss: {train_loss:.4f}, Val Loss: {validation_loss:.4f}, Duration: {dt}, Best Val Epoch: {best_validation_epoch+1}')
+
         # Implement early stopping
         epochs_since_improvement = it - best_validation_epoch
     
-        if epochs_since_improvement > patience:
+        if epochs_since_improvement >= patience:
             print(f'Early stopping triggered. No improvement for {patience} epochs, stopping at epoch {it+1}')
             break
         else:
             patience_left = patience - epochs_since_improvement
             print(f'Patience left: {patience_left}')
-
-        dt = datetime.now() - t0
-        print(f'Epoch {it+1}/{epochs}, Train Loss: {train_loss:.4f}, Val Loss: {validation_loss:.4f}, Duration: {dt}, Best Val Epoch: {best_validation_epoch+1}')
 
     # Save train losses and validation losses as csv
     np.savetxt(os.path.join(results_folder_path, f'train_losses.csv'), train_losses, delimiter=',')
