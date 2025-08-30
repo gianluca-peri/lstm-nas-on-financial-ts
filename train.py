@@ -63,6 +63,9 @@ elif config['model'] == 'spectrallstm':
 elif config['model'] == 'lstm':
     print('Using Simple LSTM model')
     model = models.SimpleLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
+elif config['model'] == 'heavyspectrallstm':
+    print('Using Heavy Spectral LSTM model')
+    model = models.HeavySpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
 else:
     raise Exception('Unknown model selected in config.yaml. Exiting.')
 
