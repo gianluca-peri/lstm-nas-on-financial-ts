@@ -1,7 +1,7 @@
 import torch
 from torch import nn
 
-from .lstms import SimpleLSTM, SpectralLSTM, HeavySpectralLSTM, MLPLSTM
+from .lstms import SimpleLSTM, SpectralLSTM, MultilayerSpectralLSTM, HeavySpectralLSTM, MLPLSTM
 
 class SimpleMLPClassifier(nn.Module):
     """
@@ -62,6 +62,23 @@ class SpectralLSTMClassifier(nn.Module):
     def __init__(self, input_size, hidden_size, output_size):
         super(SpectralLSTMClassifier, self).__init__()
         self.lstm = SpectralLSTM(input_size, hidden_size, batch_first=True)
+        self.fc = nn.Linear(hidden_size, output_size)
+
+    def forward(self, x):
+        # Reshaping to make the data work with the LSTM architecture
+        # x is 4D here: (batch, channels, height, width)
+        # Collapse channel dimension
+        x = x.squeeze(1)
+        # x is now 3D: (batch, sequence_length, features)
+        x, _ = self.lstm(x)
+        x = x[:, -1, :]
+        x = self.fc(x)
+        return x
+    
+class MultilayerSpectralLSTMClassifier(nn.Module):
+    def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.1):
+        super(MultilayerSpectralLSTMClassifier, self).__init__()
+        self.lstm = MultilayerSpectralLSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
     def forward(self, x):

@@ -88,6 +88,8 @@ class SimpleLSTM(nn.Module):
         if initial_states is None:
             h_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
             c_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
+        else:
+            h_t, c_t = initial_states
 
         # 3. Loop through the sequence and apply the cell
         outputs = []
@@ -123,9 +125,9 @@ class MLPLSTMCell(nn.Module):
         self.relu = nn.ReLU()
 
         self.gates = nn.Sequential(
-            nn.Linear(input_size + hidden_size, hidden_size * 4),
+            nn.Linear(input_size + hidden_size, hidden_size * 8),
             nn.Sigmoid(),
-            nn.Linear(hidden_size * 4, hidden_size * 4)
+            nn.Linear(hidden_size * 8, hidden_size * 4)
         )
 
     def forward(self, x, states):
@@ -184,6 +186,9 @@ class MLPLSTM(nn.Module):
         if initial_states is None:
             h_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
             c_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
+        else:
+            h_t, c_t = initial_states
+
 
         # 3. Loop through the sequence and apply the cell
         outputs = []
@@ -307,6 +312,8 @@ class SpectralLSTM(nn.Module):
         if initial_states is None:
             h_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
             c_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
+        else:
+            h_t, c_t = initial_states
 
         # 3. Loop through the sequence and apply the cell
         outputs = []
@@ -323,6 +330,125 @@ class SpectralLSTM(nn.Module):
             outputs = outputs.permute(1, 0, 2)
 
         return outputs, (h_t, c_t)
+
+class MultilayerSpectralLSTM(nn.Module):
+    """
+    A simple implementation of a multi-layer Spectral LSTM.
+    """
+    def __init__(self, input_size, hidden_size, num_layers=2, dropout=0.0, batch_first=False):
+        """
+        Initializes the MultilayerSpectralLSTM layer.
+
+        Args:
+            input_size (int): The number of expected features in the input `x`.
+            hidden_size (int): The number of features in the hidden state `h`.
+            num_layers (int): Number of recurrent layers.
+            dropout (float): If non-zero, introduces a Dropout layer on the outputs
+                             of each LSTM layer except the last layer, with dropout
+                             probability equal to `dropout`. Default: 0.0
+            batch_first (bool): If True, then the input and output tensors are
+                                provided as (batch, seq, feature). Default: False
+                                (seq, batch, feature).
+        """
+        super(MultilayerSpectralLSTM, self).__init__()
+        self.input_size = input_size
+        self.hidden_size = hidden_size
+        self.num_layers = num_layers
+        self.dropout_prob = dropout
+        self.batch_first = batch_first
+
+        self.cells = nn.ModuleList()
+        # Create the LSTM cells for each layer
+        for i in range(num_layers):
+            # Input size for the first layer is `input_size`, for others it's `hidden_size`
+            layer_input_size = input_size if i == 0 else hidden_size
+            self.cells.append(SpectralLSTMCell(layer_input_size, hidden_size))
+
+        # Create dropout layer if needed
+        self.dropout = nn.Dropout(dropout) if dropout > 0.0 else None
+
+    def forward(self, x, initial_states=None):
+        """
+        Defines the forward pass of the multi-layer Spectral LSTM.
+
+        Args:
+            x (torch.Tensor): The input sequence.
+            initial_states (tuple, optional): A tuple (h_0, c_0) of initial
+                hidden and cell states. h_0 and c_0 should have shape
+                (num_layers, batch_size, hidden_size). Defaults to zeros.
+
+        Returns:
+            A tuple (output, (h_n, c_n)):
+                - output: The output features (h_t) from the last layer for each
+                          time step.
+                - h_n: The final hidden state for each element in the batch.
+                - c_n: The final cell state for each element in the batch.
+        """
+        # 1. Determine sequence length and batch size from input tensor
+        if self.batch_first:
+            # Input shape: (batch, seq, feature) -> (seq, batch, feature)
+            x = x.permute(1, 0, 2)
+
+        seq_len, batch_size, _ = x.shape
+
+        # 2. Initialize hidden and cell states if not provided
+        if initial_states is None:
+            h_0 = torch.zeros(self.num_layers, batch_size, self.hidden_size, device=x.device)
+            c_0 = torch.zeros(self.num_layers, batch_size, self.hidden_size, device=x.device)
+        else:
+            h_0, c_0 = initial_states
+
+        # List to store the outputs of the last layer for each time step
+        outputs = []
+        # Tensors to store the final states of each layer
+        h_n = []
+        c_n = []
+
+        # 3. Loop through the sequence
+        for t in range(seq_len):
+            layer_input = x[t]
+            next_h_states = []
+            next_c_states = []
+
+            # Loop through each layer
+            for layer_idx in range(self.num_layers):
+                h_t = h_0[layer_idx]
+                c_t = c_0[layer_idx]
+
+                # Pass input through the current layer's cell
+                h_next, c_next = self.cells[layer_idx](layer_input, (h_t, c_t))
+
+                # Store the new states
+                next_h_states.append(h_next)
+                next_c_states.append(c_next)
+
+                # The input for the next layer is the output of the current layer
+                layer_input = h_next
+
+                # Apply dropout if it's not the last layer
+                if self.dropout is not None and layer_idx < self.num_layers - 1:
+                    layer_input = self.dropout(layer_input)
+
+            # Update the hidden and cell states for the next time step
+            h_0 = torch.stack(next_h_states)
+            c_0 = torch.stack(next_c_states)
+
+            # The output for this time step is the hidden state from the last layer
+            outputs.append(layer_input)
+
+        # 4. Stack the outputs and format the final output tensor
+        # Shape: (seq_len, batch_size, hidden_size)
+        outputs = torch.stack(outputs, dim=0)
+
+        if self.batch_first:
+            # Permute back to (batch_size, seq_len, hidden_size)
+            outputs = outputs.permute(1, 0, 2)
+
+        # The final hidden and cell states are the last computed states
+        h_n = h_0
+        c_n = c_0
+
+        return outputs, (h_n, c_n)
     
 class HeavySpectralLSTMCell(nn.Module):
     """
@@ -441,6 +567,8 @@ class HeavySpectralLSTM(nn.Module):
         if initial_states is None:
             h_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
             c_t = torch.zeros(batch_size, self.hidden_size, device=x.device)
+        else:
+            h_t, c_t = initial_states
 
         # 3. Loop through the sequence and apply the cell
         outputs = []
