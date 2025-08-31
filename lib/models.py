@@ -1,12 +1,50 @@
 import torch
 from torch import nn
 
-from .lstms import SimpleLSTM, SpectralLSTM, HeavySpectralLSTM
+from .lstms import SimpleLSTM, SpectralLSTM, HeavySpectralLSTM, MLPLSTM
+
+class SimpleMLPClassifier(nn.Module):
+    """
+    A simple MLP classifier for time series data. It operates under the assumption of batch first.
+    """
+    def __init__(self, time_series_length, time_series_features_length, hidden_dim):
+        super(SimpleMLPClassifier, self).__init__()
+        self.flatten = nn.Flatten()
+        self.relu = nn.ReLU()
+        self.fc1 = nn.Linear(time_series_length * time_series_features_length, hidden_dim)
+        self.fc2 = nn.Linear(hidden_dim, hidden_dim)
+        self.fc3 = nn.Linear(hidden_dim, 3)
+
+    def forward(self, x):
+        x = self.flatten(x)
+        x = self.fc1(x)
+        x = self.relu(x)
+        x = self.fc2(x)
+        x = self.relu(x)
+        x = self.fc3(x)
+        return x
 
 class SimpleLSTMClassifier(nn.Module):
     def __init__(self, input_size, hidden_size, output_size):
         super(SimpleLSTMClassifier, self).__init__()
         self.lstm = SimpleLSTM(input_size, hidden_size, batch_first=True)
+        self.fc = nn.Linear(hidden_size, output_size)
+
+    def forward(self, x):
+        # Reshaping to make the data work with the LSTM architecture
+        # x is 4D here: (batch, channels, height, width)
+        # Collapse channel dimension
+        x = x.squeeze(1)
+        # x is now 3D: (batch, sequence_length, features)
+        x, _ = self.lstm(x)
+        x = x[:, -1, :]
+        x = self.fc(x)
+        return x
+    
+class MLPLSTMClassifier(nn.Module):
+    def __init__(self, input_size, hidden_size, output_size):
+        super(MLPLSTMClassifier, self).__init__()
+        self.lstm = MLPLSTM(input_size, hidden_size, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
     def forward(self, x):

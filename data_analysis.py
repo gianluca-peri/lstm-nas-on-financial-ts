@@ -5,6 +5,9 @@ import torch
 from matplotlib import pyplot as plt
 import numpy as np
 
+# Select a readable font
+plt.rcParams['font.size'] = 16
+
 with open("config.yaml", "r") as file:
     config = yaml.safe_load(file)
 
