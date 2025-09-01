@@ -1,6 +1,7 @@
 import os
 import shutil
 import yaml
+import tqdm
 import torch
 import numpy as np
 from sklearn.metrics import accuracy_score, classification_report
@@ -50,7 +51,7 @@ all_targets = []
 all_predictions = []
 target_names = ['class 0', 'class 1', 'class 2']
 
-for inputs, targets in test_loader:
+for inputs, targets in tqdm(test_loader, desc="Testing"):
     # Move to GPU
     inputs, targets = inputs.to(device, dtype=torch.float), targets.to(device, dtype=torch.int64)
 
