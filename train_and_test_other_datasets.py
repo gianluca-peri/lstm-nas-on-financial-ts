@@ -1,202 +1,233 @@
-import numpy as np
 import torch
-from torch.utils.data import DataLoader, TensorDataset
-from sklearn.preprocessing import StandardScaler
-from sklearn.model_selection import train_test_split
-from tslearn.datasets import UCR_UEA_datasets
 import torch.nn as nn
-import torch.optim as optim
-from lib import models
+from torch.utils.data import DataLoader, TensorDataset
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+import numpy as np
+import time
+import os
+import copy
 
-# Set device
-device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-print(f"Using device: {device}")
+# Import custom models
+from lib.models import SimpleLSTMClassifier, SpectralLSTMClassifier
 
-# List of datasets
-dataset_names = [
-    "ElectricDevices",
-    "FordA",
-    "FordB",
-    "ECG5000",
-    "HandOutlines",
-    "StarLightCurves",
-    "Wafer",
-    "NonInvasiveFetalECGThorax1",
-    "NonInvasiveFetalECGThorax2",
-    "Phoneme",
-    "Chinatown",
-    "Crop",
-    "GestureMidAirD1",
-    "GestureMidAirD2",
-    "GesturePebbleZ1",
-    "GesturePebbleZ2"
-]
-results = []
+# Try to import sktime for dataset loading
+try:
+    from sktime.datasets import load_UCR_UEA_dataset
+except ImportError:
+    print("sktime not found. Please install it using: pip install sktime")
+    exit()
 
-for dataset_name in dataset_names:
-    print(f"\nProcessing {dataset_name}...")
+# --- Configuration ---
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+EPOCHS = 500
+BATCH_SIZE = 64
+LEARNING_RATE = 0.0001
+PATIENCE = 10
+GRAD_CLIP_MAX_NORM = 1.0
+RESULTS_FILE = "results_multiple_datasets.txt"
 
+# --- Datasets and Models to Test ---
+DATASETS = ["PenDigits", "FaceDetection", "PhonemeSpectra"]
+MODELS = {"simple_lstm": SimpleLSTMClassifier, "spectral_lstm": SpectralLSTMClassifier}
 
-    # Load dataset
-    try:
-        X_train, y_train, X_test, y_test = UCR_UEA_datasets().load_dataset(dataset_name)
-        if len(X_train.shape) == 2:
-            X_train = X_train.reshape((X_train.shape[0], X_train.shape[1], 1))
-            X_test = X_test.reshape((X_test.shape[0], X_test.shape[1], 1))
-    except Exception as e:
-        print(f"Error loading {dataset_name}: {e}")
-        continue
+def load_and_prepare_data(dataset_name):
+    """Loads a UCR dataset and prepares it for PyTorch."""
+    print(f"\n--- Loading and preparing dataset: {dataset_name} ---")
+    X, y = load_UCR_UEA_dataset(name=dataset_name, return_X_y=True)
 
-    # Split into train and validation
-    print('Splitting into train and validation sets...')
-    X_train_new, X_val, y_train_new, y_val = train_test_split(
-        X_train, y_train, test_size=0.2, random_state=42, shuffle=True
+    # sktime loads UCR data into a pandas DataFrame where each cell is a pd.Series.
+    # We need to convert this into a 3D numpy array of shape (n_samples, seq_len, n_features)
+    # For the specified datasets which are univariate, n_features will be 1.
+    X = np.stack(X.iloc[:,0].to_list(), axis=0)
+    
+    # Ensure data is in the format (n_samples, seq_len, n_features)
+    if X.ndim == 2:
+        X = np.expand_dims(X, axis=2)
+        
+    # Ensure the numpy array is of a float type before converting to tensor
+    X = X.astype(np.float32)
+
+    # Encode labels
+    label_encoder = LabelEncoder()
+    y_encoded = label_encoder.fit_transform(y)
+    num_classes = len(label_encoder.classes_)
+    input_size = X.shape[2]
+    
+    print(f"Dataset shape: {X.shape}")
+    print(f"Number of classes: {num_classes}")
+
+    # Split into train+val and test
+    X_train_val, X_test, y_train_val, y_test = train_test_split(
+        X, y_encoded, test_size=0.2, random_state=42, stratify=y_encoded
     )
 
-    # Remap all labels to contiguous indices based on training set
-    unique_labels = np.unique(y_train_new)
-    label_map = {label: idx for idx, label in enumerate(unique_labels)}
-    y_train_new = np.vectorize(label_map.get)(y_train_new)
-    y_val = np.vectorize(label_map.get)(y_val)
-    y_test = np.vectorize(label_map.get)(y_test)
+    # Split train+val into train and validation
+    X_train, X_val, y_train, y_val = train_test_split(
+        X_train_val, y_train_val, test_size=0.25, random_state=42, stratify=y_train_val # 0.25 * 0.8 = 0.2
+    )
 
-    # Preprocess
-    print('Preprocessing data...')
+    # --- Data Standardization ---
+    # Reshape data for the scaler (expects 2D array)
+    train_samples, train_seq_len, train_features = X_train.shape
+    val_samples, _, _ = X_val.shape
+    test_samples, _, _ = X_test.shape
+    
+    X_train_reshaped = X_train.reshape(-1, train_features)
+    X_val_reshaped = X_val.reshape(-1, train_features)
+    X_test_reshaped = X_test.reshape(-1, train_features)
+
+    # Fit scaler ONLY on training data to prevent data leakage
     scaler = StandardScaler()
-    n_samples_train, n_timesteps_train, n_features = X_train_new.shape
-    X_train_reshaped = X_train_new.reshape(-1, n_features)
     scaler.fit(X_train_reshaped)
-    X_train_scaled = scaler.transform(X_train_reshaped).reshape(n_samples_train, n_timesteps_train, n_features)
 
-    n_samples_val, n_timesteps_val, _ = X_val.shape
-    X_val_reshaped = X_val.reshape(-1, n_features)
-    X_val_scaled = scaler.transform(X_val_reshaped).reshape(n_samples_val, n_timesteps_val, n_features)
+    # Apply the scaler to all datasets
+    X_train_scaled = scaler.transform(X_train_reshaped)
+    X_val_scaled = scaler.transform(X_val_reshaped)
+    X_test_scaled = scaler.transform(X_test_reshaped)
 
-    n_samples_test, n_timesteps_test, _ = X_test.shape
-    X_test_reshaped = X_test.reshape(-1, n_features)
-    X_test_scaled = scaler.transform(X_test_reshaped).reshape(n_samples_test, n_timesteps_test, n_features)
+    # Reshape back to 3D for the LSTM
+    X_train = X_train_scaled.reshape(train_samples, train_seq_len, train_features)
+    X_val = X_val_scaled.reshape(val_samples, train_seq_len, train_features)
+    X_test = X_test_scaled.reshape(test_samples, train_seq_len, train_features)
+    # --- End Standardization ---
 
-    # Create dataloaders
-    train_loader = DataLoader(
-        TensorDataset(torch.FloatTensor(X_train_scaled), torch.LongTensor(y_train_new)),
-        batch_size=32, shuffle=True
-    )
-    val_loader = DataLoader(
-        TensorDataset(torch.FloatTensor(X_val_scaled), torch.LongTensor(y_val)),
-        batch_size=32, shuffle=False
-    )
-    test_loader = DataLoader(
-        TensorDataset(torch.FloatTensor(X_test_scaled), torch.LongTensor(y_test)),
-        batch_size=32, shuffle=False
-    )
+    # Convert to PyTorch Tensors
+    X_train_tensor = torch.FloatTensor(X_train).to(DEVICE)
+    y_train_tensor = torch.LongTensor(y_train).to(DEVICE)
+    X_val_tensor = torch.FloatTensor(X_val).to(DEVICE)
+    y_val_tensor = torch.LongTensor(y_val).to(DEVICE)
+    X_test_tensor = torch.FloatTensor(X_test).to(DEVICE)
+    y_test_tensor = torch.LongTensor(y_test).to(DEVICE)
 
-    # Model parameters
-    input_size = X_train.shape[2]
-    hidden_size = 64
-    num_classes = len(np.unique(y_train))
-    learning_rate = 0.001
-    num_epochs = 100
-    patience = 10
+    # Create DataLoaders
+    train_dataset = TensorDataset(X_train_tensor, y_train_tensor)
+    val_dataset = TensorDataset(X_val_tensor, y_val_tensor)
+    test_dataset = TensorDataset(X_test_tensor, y_test_tensor)
+
+    train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True)
+    val_loader = DataLoader(val_dataset, batch_size=BATCH_SIZE, shuffle=False)
+    test_loader = DataLoader(test_dataset, batch_size=BATCH_SIZE, shuffle=False)
+    
+    return train_loader, val_loader, test_loader, input_size, num_classes
+
+def train_model(model, train_loader, val_loader, model_name, dataset_name):
+    """Trains the model and returns the state dict of the best model."""
+    print(f"\n--- Training {model_name} on {dataset_name} ---")
     criterion = nn.CrossEntropyLoss()
+    optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
 
-    # Check for NaN/inf in data
-    print("Checking for NaN/inf in training data...")
-    if np.any(np.isnan(X_train_scaled)) or np.any(np.isinf(X_train_scaled)):
-        print("Warning: NaN or inf values found in training data!")
-        X_train_scaled = np.nan_to_num(X_train_scaled)
+    best_val_loss = float('inf')
+    epochs_no_improve = 0
+    best_epoch = 0
+    best_model_state_dict = None
 
-    print('Number of training examples:', X_train_scaled.shape[0])
-    print('Number of validation examples:', X_val.shape[0])
-    print('Number of test examples:', X_test.shape[0])
+    for epoch in range(EPOCHS):
+        start_time = time.time()
+        model.train()
+        train_loss = 0.0
+        for inputs, labels in train_loader:
+            optimizer.zero_grad()
+            outputs = model(inputs)
+            loss = criterion(outputs, labels)
+            loss.backward()
+            
+            # Gradient Clipping
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=GRAD_CLIP_MAX_NORM)
+            
+            optimizer.step()
+            train_loss += loss.item() * inputs.size(0)
 
-    # Define models and their names
-    model_defs = [
-        ("LSTM", models.SimpleLSTMClassifier(input_size, hidden_size, num_classes)),
-        ("Spectral LSTM", models.SpectralLSTMClassifier(input_size, hidden_size, num_classes))
-    ]
-    accuracies = {}
-
-    for model_name, model in model_defs:
-        print(f"Training {model_name} model...")
-        model = model.to(device)
-        optimizer = optim.Adam(model.parameters(), lr=learning_rate)
-        best_val_loss = float('inf')
-        patience_counter = 0
-        best_state = None
-
-        for epoch in range(num_epochs):
-            # Training
-            model.train()
-            train_loss = 0.0
-            for inputs, labels in train_loader:
-                inputs = inputs.to(device)
-                labels = labels.to(device)
-
-                optimizer.zero_grad()
-                outputs = model(inputs)
-
-                if torch.isnan(outputs).any() or torch.isinf(outputs).any():
-                    print("NaN or inf detected in model outputs!")
-                    print(f"Input stats - max: {inputs.max()}, min: {inputs.min()}, mean: {inputs.mean()}")
-                    print(f"Output stats - max: {outputs.max()}, min: {outputs.min()}, mean: {outputs.mean()}")
-                    raise ValueError("NaN/inf detected in model outputs")
-
-                loss = criterion(outputs, labels)
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
-                optimizer.step()
-                train_loss += loss.item()
-
-            train_loss /= len(train_loader)
-
-            # Validation
-            model.eval()
-            val_loss = 0.0
-            with torch.no_grad():
-                for inputs, labels in val_loader:
-                    inputs = inputs.to(device)
-                    labels = labels.to(device)
-                    outputs = model(inputs)
-                    loss = criterion(outputs, labels)
-                    val_loss += loss.item()
-            val_loss /= len(val_loader)
-
-            # Early stopping check
-            if val_loss < best_val_loss:
-                best_val_loss = val_loss
-                patience_counter = 0
-                best_state = model.state_dict()
-            else:
-                patience_counter += 1
-                if patience_counter >= patience:
-                    print(f'Early stopping at epoch {epoch+1}')
-                    break
-
-            print(f"{model_name} Epoch {epoch+1}/{num_epochs}, Train Loss: {train_loss:.4f}, Val Loss: {val_loss:.4f}, Patience left: {patience - patience_counter}")
-
-        if best_state is not None:
-            model.load_state_dict(best_state)
-
-        # Evaluate
+        # Validation
         model.eval()
-        correct = 0
-        total = 0
+        val_loss = 0.0
         with torch.no_grad():
-            for inputs, labels in test_loader:
-                inputs = inputs.to(device)
-                labels = labels.to(device)
+            for inputs, labels in val_loader:
                 outputs = model(inputs)
-                _, predicted = torch.max(outputs.data, 1)
-                total += labels.size(0)
-                correct += (predicted == labels).sum().item()
-        accuracy = 100 * correct / total
-        accuracies[model_name] = accuracy
+                loss = criterion(outputs, labels)
+                val_loss += loss.item() * inputs.size(0)
 
-    print(f"{dataset_name}: LSTM Accuracy = {accuracies['LSTM']:.2f}%, Spectral LSTM Accuracy = {accuracies['Spectral LSTM']:.2f}%")
-    results.append((dataset_name, accuracies['LSTM'], accuracies['Spectral LSTM']))
+        train_loss /= len(train_loader.dataset)
+        val_loss /= len(val_loader.dataset)
+        
+        epoch_time = time.time() - start_time
 
-# Save results to a text file
-with open("results_multiple_datasets.txt", "w") as f:
-    f.write("Dataset\t\tLSTM Accuracy\tSpectral LSTM Accuracy\n")
-    for name, lstm_acc, spectral_lstm_acc in results:
-        f.write(f"{name}\t\t{lstm_acc:.2f}\t\t{spectral_lstm_acc:.2f}\n")
+        print(
+            f"Epoch {epoch+1}/{EPOCHS} | "
+            f"Train Loss: {train_loss:.4f} | "
+            f"Val Loss: {val_loss:.4f} | "
+            f"Time: {epoch_time:.2f}s | "
+            f"Best Epoch: {best_epoch} | "
+            f"Patience left: {PATIENCE - epochs_no_improve}"
+        )
+
+        # Early stopping and saving best model state in memory
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+            best_model_state_dict = copy.deepcopy(model.state_dict())
+            epochs_no_improve = 0
+            best_epoch = epoch + 1
+        else:
+            epochs_no_improve += 1
+
+        if epochs_no_improve == PATIENCE:
+            print(f"Early stopping triggered after {epoch+1} epochs.")
+            break
+            
+    return best_model_state_dict
+
+def test_model(model, test_loader, best_model_state_dict):
+    """Tests the model and returns the accuracy."""
+    if best_model_state_dict:
+        model.load_state_dict(best_model_state_dict)
+    else:
+        print("Warning: No best model state found. Testing with the model's final state.")
+    
+    model.eval()
+    correct = 0
+    total = 0
+    with torch.no_grad():
+        for inputs, labels in test_loader:
+            outputs = model(inputs)
+            _, predicted = torch.max(outputs.data, 1)
+            total += labels.size(0)
+            correct += (predicted == labels).sum().item()
+    
+    accuracy = 100 * correct / total
+    return accuracy
+
+def main():
+    """Main function to run the entire experiment."""
+    results = {}
+
+    for dataset_name in DATASETS:
+        results[dataset_name] = {}
+        train_loader, val_loader, test_loader, input_size, num_classes = load_and_prepare_data(dataset_name)
+
+        for model_name, model_class in MODELS.items():
+            model = model_class(input_size=input_size, hidden_size=64, output_size=num_classes).to(DEVICE)
+            
+            best_model_state_dict = train_model(model, train_loader, val_loader, model_name, dataset_name)
+            
+            # Re-initialize model for testing to ensure we load the best state
+            test_model_instance = model_class(input_size=input_size, hidden_size=64, output_size=num_classes).to(DEVICE)
+            test_accuracy = test_model(test_model_instance, test_loader, best_model_state_dict)
+            
+            print(f"--- Test Performance for {model_name} on {dataset_name} ---")
+            print(f"Accuracy: {test_accuracy:.2f}%")
+            
+            results[dataset_name][model_name] = test_accuracy
+
+    # Write results to file
+    with open(RESULTS_FILE, 'w') as f:
+        f.write("--- FINAL TEST ACCURACIES ---\n\n")
+        for dataset_name, model_results in results.items():
+            f.write(f"Dataset: {dataset_name}\n")
+            for model_name, accuracy in model_results.items():
+                f.write(f"  - {model_name}: {accuracy:.2f}%\n")
+            f.write("\n")
+    
+    print(f"\nResults have been saved to {RESULTS_FILE}")
+
+if __name__ == "__main__":
+    main()
