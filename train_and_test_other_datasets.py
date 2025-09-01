@@ -92,7 +92,7 @@ for dataset_name in dataset_names:
 
     # Model parameters
     input_size = X_train.shape[2]
-    hidden_size = 128
+    hidden_size = 64
     num_classes = len(np.unique(y_train))
     learning_rate = 0.001
     num_epochs = 100
