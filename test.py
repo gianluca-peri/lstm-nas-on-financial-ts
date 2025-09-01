@@ -1,9 +1,9 @@
 import os
 import shutil
 import yaml
-import tqdm
 import torch
 import numpy as np
+from tqdm import tqdm
 from sklearn.metrics import accuracy_score, classification_report
 
 from lib import Dataset

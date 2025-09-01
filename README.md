@@ -46,3 +46,10 @@ And you can also perform additional analysis on the results through the `data_an
 ```bash
 python data_analysis.py
 ```
+
+Note also that the script `train_and_test_other_datasets.py` is present: it handles the training and testing of the model on various other datasets from the UCR/UEA archive. You can run it in a similar manner to `train.py`, and a background running shell script is also present, just remember to grant execution privileges to the script, if needed, with:
+
+```bash
+chmod +x run_other_datasets_in_background.sh
+```
+
