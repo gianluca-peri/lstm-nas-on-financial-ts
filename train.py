@@ -62,7 +62,7 @@ elif config['model'] == 'spectrallstm':
     model = models.SpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
 elif config['model'] == 'multilayerspectrallstm':
     print('Using Multilayer Spectral LSTM model')
-    model = models.MultilayerSpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2, dropout=0.1)
+    model = models.MultilayerSpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2, dropout=0.2)
 elif config['model'] == 'lstm':
     print('Using Simple LSTM model')
     model = models.SimpleLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
