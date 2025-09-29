@@ -74,6 +74,23 @@ class SpectralLSTMClassifier(nn.Module):
         x = x[:, -1, :]
         x = self.fc(x)
         return x
+
+class MultilayerLSTMClassifier(nn.Module):
+    def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.1):
+        super(MultilayerLSTMClassifier, self).__init__()
+        self.lstm = nn.LSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
+        self.fc = nn.Linear(hidden_size, output_size)
+
+    def forward(self, x):
+        # Reshaping to make the data work with the LSTM architecture
+        # x is 4D here: (batch, channels, height, width)
+        # Collapse channel dimension
+        x = x.squeeze(1)
+        # x is now 3D: (batch, sequence_length, features)
+        x, _ = self.lstm(x)
+        x = x[:, -1, :]
+        x = self.fc(x)
+        return x
     
 class MultilayerSpectralLSTMClassifier(nn.Module):
     def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.1):

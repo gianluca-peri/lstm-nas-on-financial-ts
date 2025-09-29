@@ -237,6 +237,9 @@ class SpectralLSTMCell(nn.Module):
 
         self.spectral_activation = nn.ReLU()
 
+        # Init layernorm
+        self.layer_norm = nn.LayerNorm(self.spectral_output_dim)
+
         nn.init.xavier_uniform_(self.varphi1)
         nn.init.xavier_uniform_(self.varphi2)
 
@@ -261,7 +264,7 @@ class SpectralLSTMCell(nn.Module):
         # apply spectral pass
         middle_activations = self.spectral_activation(torch.matmul(W21, combined.t()))
         output = torch.matmul(W31, combined.t()) + torch.matmul(W32, middle_activations)
-        all_gates = output.t()
+        all_gates = self.layer_norm(output.t())
 
         i, f, g, o = torch.chunk(all_gates, 4, dim=1)
 
@@ -481,6 +484,10 @@ class HeavySpectralLSTMCell(nn.Module):
 
         self.spectral_activation = nn.ReLU()
 
+        # Init layernorm
+        self.layernorm1 = nn.LayerNorm(self.spectral_hidden_dim_2)
+        self.layernorm2 = nn.LayerNorm(self.spectral_output_dim)
+
         nn.init.xavier_uniform_(self.varphi1)
         nn.init.xavier_uniform_(self.varphi2)
         nn.init.xavier_uniform_(self.varphi3)
@@ -511,8 +518,9 @@ class HeavySpectralLSTMCell(nn.Module):
         # apply spectral pass
         layer2_activations = self.spectral_activation(torch.matmul(W21, combined.t()))
         layer3_activations = self.spectral_activation(torch.matmul(W31, combined.t()) + torch.matmul(W32, layer2_activations))
+        layer3_activations = self.layernorm1(layer3_activations.t()).t()
         output = torch.matmul(W41, combined.t()) + torch.matmul(W42, layer2_activations) + torch.matmul(W43, layer3_activations)
-        all_gates = output.t()
+        all_gates = self.layernorm2(output.t())
 
         i, f, g, o = torch.chunk(all_gates, 4, dim=1)
 

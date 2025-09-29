@@ -82,7 +82,7 @@ class Dataset(Dataset):
         return self.x[index], self.y[index]
 
 # A function to encapsulate the training loop
-def train_and_validate(model, criterion, optimizer, train_loader, validation_loader, epochs, patience, device, results_folder_path):
+def train_and_validate(model, model_name, criterion, optimizer, spectral_reg_cost, train_loader, validation_loader, epochs, patience, device, results_folder_path):
     
     train_losses = np.zeros(epochs)
     validation_losses = np.zeros(epochs)
@@ -111,6 +111,15 @@ def train_and_validate(model, criterion, optimizer, train_loader, validation_loa
             
             # Loss calculation
             loss = criterion(outputs, targets)
+
+            # Spectral regularization (if applicable)
+            if model_name == 'spectraldeeplob' or model_name == 'spectrallstm':
+                if spectral_reg_cost > 0:
+                    spectral_reg = 0.0
+                    for name, param in model.lstm.cell.named_parameters():
+                        if 'l2' in name:
+                            spectral_reg += torch.sum(torch.abs(param))
+                    loss += spectral_reg_cost * spectral_reg
 
             # Backward pass
             loss.backward()

@@ -60,9 +60,15 @@ elif config['model'] == 'deeplob':
 elif config['model'] == 'spectrallstm':
     print('Using Spectral LSTM model')
     model = models.SpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
+elif config['model'] == 'multilayerlstm':
+    print('Using Multilayer LSTM model')
+    model = models.MultilayerLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2, dropout=0.2)
 elif config['model'] == 'multilayerspectrallstm':
     print('Using Multilayer Spectral LSTM model')
     model = models.MultilayerSpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2, dropout=0.2)
+elif config['model'] == 'deepmultilayerspectrallstm':
+    print('Using Deep Multilayer Spectral LSTM model')
+    model = models.MultilayerSpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=3, dropout=0.3)
 elif config['model'] == 'lstm':
     print('Using Simple LSTM model')
     model = models.SimpleLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
@@ -92,8 +98,10 @@ optimizer = torch.optim.Adam(model.parameters(), lr=config['learning_rate'])
 print('Starting the training')
 train_and_validate(
     model,
+    config['model'],
     criterion,
     optimizer,
+    config['spectral_reg_cost'],
     train_loader,
     val_loader,
     epochs=config['epochs'],
