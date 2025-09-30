@@ -75,6 +75,9 @@ elif config['model'] == 'lstm':
 elif config['model'] == 'heavyspectrallstm':
     print('Using Heavy Spectral LSTM model')
     model = models.HeavySpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
+elif config['model'] == 'multilayerheavyspectrallstm':
+    print('Using Multilayer Heavy Spectral LSTM model')
+    model = models.MultilayerHeavySpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2, dropout=0.2)
 elif config['model'] == 'mlp':
     print('Using MLP model')
     model = models.SimpleMLPClassifier(time_series_length=100, time_series_features_length=40, hidden_dim=64)

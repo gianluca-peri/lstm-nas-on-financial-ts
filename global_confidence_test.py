@@ -87,7 +87,7 @@ for model_name in model_folders:
 
 print("\n--- Global Confidence Test Results ---")
 print(f"Confidence Threshold: {confidence_threshold}\n")
-print("{:<25} | {:<15} | {:<20}".format("Model", "Accuracy", "Action Fraction"))
+print("{:<30} | {:<15} | {:<20}".format("Model", "Accuracy", "Action Fraction"))
 print("-" * 65)
 for result in results:
-    print("{:<25} | {:<15.4f} | {:<20.4f}".format(result['model'], result['accuracy'], result['action_fraction']))
+    print("{:<30} | {:<15.4f} | {:<20.4f}".format(result['model'], result['accuracy'], result['action_fraction']))
