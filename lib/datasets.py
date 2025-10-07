@@ -5,11 +5,8 @@ calculated and placed in the last 5 columns of the data (the labels are obtained
 DeepLOB paper).
 """
 
-import os
-import shutil
 import torch
 import numpy as np
-from datetime import datetime
 from torch.utils.data import Dataset
 from torch.nn import functional as F
 

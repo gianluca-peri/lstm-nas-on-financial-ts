@@ -12,4 +12,4 @@ future_window_class: 4 # 1 = 10, 2 = 20, 3 = 30, 4 = 50, 5 = 100
 learning_rate: 0.0001
 epochs: 200
 patience: 10
-spectral_reg_cost: 0 # if 0 then regularization is off (if non zero only active for spectral models)
+spectral_reg_cost: 0.0001 # if 0 then regularization is off (if non zero only active for spectral models)

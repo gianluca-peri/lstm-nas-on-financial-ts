@@ -188,7 +188,6 @@ class Deeplob(nn.Module):
         self.conv1 = nn.Sequential(
             nn.Conv2d(in_channels=1, out_channels=32, kernel_size=(1,2), stride=(1,2)),
             nn.LeakyReLU(negative_slope=0.01),
-#             nn.Tanh(),
             nn.BatchNorm2d(32),
             nn.Conv2d(in_channels=32, out_channels=32, kernel_size=(4,1)),
             nn.LeakyReLU(negative_slope=0.01),
@@ -282,7 +281,6 @@ class SpectralDeeplob(nn.Module):
         self.conv1 = nn.Sequential(
             nn.Conv2d(in_channels=1, out_channels=32, kernel_size=(1,2), stride=(1,2)),
             nn.LeakyReLU(negative_slope=0.01),
-#             nn.Tanh(),
             nn.BatchNorm2d(32),
             nn.Conv2d(in_channels=32, out_channels=32, kernel_size=(4,1)),
             nn.LeakyReLU(negative_slope=0.01),
