@@ -5,7 +5,8 @@ This module contains various neural network models for time series classificatio
 import torch
 from torch import nn
 
-from .direct_space_lstms import SimpleLSTM, SpectralLSTM, MultilayerSpectralLSTM, HeavySpectralLSTM, MultilayerHeavySpectralLSTM, MLPLSTM
+from .direct_space_lstms import SimpleLSTM, MLPLSTM
+from .spectral_lstms import SpectralLSTM, MultilayerSpectralLSTM, HeavySpectralLSTM, MultilayerHeavySpectralLSTM
 
 class SimpleMLPClassifier(nn.Module):
     """
