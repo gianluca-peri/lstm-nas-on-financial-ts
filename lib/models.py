@@ -1,7 +1,11 @@
+"""
+This module contains various neural network models for time series classification.
+"""
+
 import torch
 from torch import nn
 
-from .lstms import SimpleLSTM, SpectralLSTM, MultilayerSpectralLSTM, HeavySpectralLSTM, MultilayerHeavySpectralLSTM, MLPLSTM
+from .direct_space_lstms import SimpleLSTM, SpectralLSTM, MultilayerSpectralLSTM, HeavySpectralLSTM, MultilayerHeavySpectralLSTM, MLPLSTM
 
 class SimpleMLPClassifier(nn.Module):
     """
@@ -25,6 +29,9 @@ class SimpleMLPClassifier(nn.Module):
         return x
 
 class SimpleLSTMClassifier(nn.Module):
+    """
+    A simple LSTM classifier for time series data.
+    """
     def __init__(self, input_size, hidden_size, output_size):
         super(SimpleLSTMClassifier, self).__init__()
         self.lstm = SimpleLSTM(input_size, hidden_size, batch_first=True)
@@ -42,6 +49,10 @@ class SimpleLSTMClassifier(nn.Module):
         return x
     
 class MLPLSTMClassifier(nn.Module):
+    """
+    A simple MLP LSTM classifier for time series data.
+    It has a direct space non-linearity in the LSTM gates.
+    """
     def __init__(self, input_size, hidden_size, output_size):
         super(MLPLSTMClassifier, self).__init__()
         self.lstm = MLPLSTM(input_size, hidden_size, batch_first=True)
@@ -59,6 +70,11 @@ class MLPLSTMClassifier(nn.Module):
         return x
 
 class SpectralLSTMClassifier(nn.Module):
+    """
+    A simple spectral LSTM classifier for time series data (this implementation supports only one layer).
+    It applies SPARCS (SPectral ARChitecture Search) to start as a normal LSTM and
+    then, if needed, it can expand to something that has a non-linearity in the gates.
+    """
     def __init__(self, input_size, hidden_size, output_size):
         super(SpectralLSTMClassifier, self).__init__()
         self.lstm = SpectralLSTM(input_size, hidden_size, batch_first=True)
@@ -76,6 +92,9 @@ class SpectralLSTMClassifier(nn.Module):
         return x
 
 class MultilayerLSTMClassifier(nn.Module):
+    """
+    A multi-layer LSTM classifier for time series data.
+    """
     def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.1):
         super(MultilayerLSTMClassifier, self).__init__()
         self.lstm = nn.LSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
@@ -93,6 +112,11 @@ class MultilayerLSTMClassifier(nn.Module):
         return x
     
 class MultilayerSpectralLSTMClassifier(nn.Module):
+    """
+    A multi-layer spectral LSTM classifier for time series data.
+    It applies SPARCS (SPectral ARChitecture Search) to start as a normal LSTM and
+    then, if needed, it can expand to something that has a non-linearity in the gates.
+    """
     def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.1):
         super(MultilayerSpectralLSTMClassifier, self).__init__()
         self.lstm = MultilayerSpectralLSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
@@ -110,6 +134,10 @@ class MultilayerSpectralLSTMClassifier(nn.Module):
         return x
     
 class HeavySpectralLSTMClassifier(nn.Module):
+    """
+    A heavy spectral LSTM classifier for time series data (this implementation supports only one layer).
+    It has up to 4 layers in the gates.
+    """
     def __init__(self, input_size, hidden_size, output_size):
         super(HeavySpectralLSTMClassifier, self).__init__()
         self.lstm = HeavySpectralLSTM(input_size, hidden_size, batch_first=True)
@@ -127,6 +155,10 @@ class HeavySpectralLSTMClassifier(nn.Module):
         return x
 
 class MultilayerHeavySpectralLSTMClassifier(nn.Module):
+    """
+    A multi-layer heavy spectral LSTM classifier for time series data.
+    It has up to 4 layers in the gates and the option to have multiple layers of LSTM.
+    """
     def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.1):
         super(MultilayerHeavySpectralLSTMClassifier, self).__init__()
         self.lstm = MultilayerHeavySpectralLSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
@@ -144,6 +176,9 @@ class MultilayerHeavySpectralLSTMClassifier(nn.Module):
         return x
 
 class Deeplob(nn.Module):
+    """
+    The standard DeepLOB model as described in the DeepLOB paper.
+    """
     def __init__(self, y_len):
         super().__init__()
         self.y_len = y_len
@@ -234,6 +269,10 @@ class Deeplob(nn.Module):
         return x
 
 class SpectralDeeplob(nn.Module):
+    """
+    A DeepLOB variant that uses Spectral LSTM (up to one extra non-linear layer in the gates)
+    instead of a simple LSTM.
+    """
     def __init__(self, y_len):
         super().__init__()
         self.y_len = y_len

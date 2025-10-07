@@ -1,49 +1,33 @@
 # Spectral DeepLOB
 
-This repository contains the implementation of the Spectral DeepLOB model for limit order book (LOB) data. The main test dataset for this project is the *FI-2010 dataset*, in line with the original [DeepLOB paper](https://arxiv.org/abs/1808.03668). Visit the [original GitHub repository of the DeepLOB project](https://github.com/zcakhaa/DeepLOB-Deep-Convolutional-Neural-Networks-for-Limit-Order-Books) for additional information.
+## Overview
 
-## Introduction
+This repository explores the new Spectral LSTM architecture in the context of financial time series forecasting; it tests the architecture and also compares it with the taylor-made, state-of-the-art, DeepLOB model.
 
-The Spectral DeepLOB model leverages a Spectral LSTM architecture to augment the performances of the standard DeepLOB model.
+The main test dataset for this project is the *FI-2010 dataset*, in line with the original [DeepLOB paper](https://arxiv.org/abs/1808.03668). Visit the [original GitHub repository of the DeepLOB project](https://github.com/zcakhaa/DeepLOB-Deep-Convolutional-Neural-Networks-for-Limit-Order-Books) for additional information.
 
 ## How to use
 
-This project uses `Python 3.13.5`. After cloning the repository, run the following command to install the required packages:
+1. Clone the repository:
 
-```bash
-pip3 install -r requirements.txt
-```
+   ```bash
+   git clone <repository_url>
+   cd <repository_name>
+   ```
+2. (Optional) Create and activate a virtual environment (e.g., using `venv` or `conda`).
+3. Install the required dependencies:
 
-Then, run the `train.py` script to start training the model:
+   ```bash
+   pip install -r requirements.txt
+   ```
+4. Run the training script with the desired configuration (specified in `config.yaml`):
 
-```bash
-python train.py
-```
+   ```bash
+   python train.py
+   ```
 
-If you wish to run the training in background on a linux system you can simply use the `run_train_in_background.sh` script:
+If the training takes a long time you can also run the train script using the shell script `run_training_in_background.sh` (tested on linux systems).
 
-```bash
-./run_train_in_background.sh
-```
+After training the results will be saved in the folder specified in the `config.yaml`, you can then run the script `test.py` to evaluate the model on the test set. You can then also run `data_analysis.py` to plot important metrics.
 
-just remember to grant execution privileges to the script if needed:
-
-```bash
-chmod +x run_train_in_background.sh
-```
-
-*Be careful:* There is an `os.environ['CUDA_VISIBLE_DEVICES']` line in both `train.py` and `test.py` scripts. Make sure to select the appropriate GPU device for your machine (usually 0 will be fine).
-
-You can customize the training process and the model used by modifying the `config.yaml` file, where you can change parameters such as the learning rate, batch size, and number of epochs.
-
-After training, you can evaluate the model's performance on the test set by running the `test.py` script:
-
-```bash
-python test.py
-```
-And you can also perform additional analysis on the results through the `data_analysis.py` script:
-
-```bash
-python data_analysis.py
-```
-
+If you plan to test multiple models you can then save the results in a subfolder of the `global_results_folder` specified in the `config.yaml`. If you do so then you can use the final `global_confidence_test.py` script to compare the results of multiple models, with confidence thresholding.

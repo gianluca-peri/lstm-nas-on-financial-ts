@@ -1,0 +1,156 @@
+"""
+This module contains functions for training the models.
+Specifically it implements the training with gradient clipping and early stopping.
+It also implements spectral regularization for spectral models.
+"""
+
+import os
+import shutil
+import torch
+import numpy as np
+from datetime import datetime
+
+def apply_spectral_regularization(model, model_name, spectral_reg_cost):
+    """
+    Apply spectral regularization to spectral models (Lasso on eigenvalues).
+    Regularizes middle eigenvalue parameters (excludes first, since always 0, and last).
+    """
+    if spectral_reg_cost == 0:
+        return 0.0
+    
+    # Check if this is a spectral model
+    spectral_models = [
+        'spectraldeeplob',
+        'spectrallstm',
+        'heavyspectrallstm', 
+        'multilayerspectrallstm',
+        'deepmultilayerspectrallstm', 
+        'multilayerheavyspectrallstm'
+        ]
+    
+    if model_name not in spectral_models:
+        return 0.0
+    
+    spectral_reg = 0.0
+    
+    # Determine which parameters to regularize based on model type
+    heavy_models = ['heavyspectrallstm', 'multilayerheavyspectrallstm']
+    if model_name in heavy_models:
+        # Heavy models: regularize l2_diag and l3_diag (exclude l4_diag which is last)
+        params_to_regularize = ['l2_diag', 'l3_diag']
+    else:
+        # Regular spectral models: regularize l2_diag only (exclude l3_diag which is last)
+        params_to_regularize = ['l2_diag']
+    
+    # Handle single-layer spectral models
+    if hasattr(model, 'lstm') and hasattr(model.lstm, 'cell'):
+        for name, param in model.lstm.cell.named_parameters():
+            if any(reg_param in name for reg_param in params_to_regularize):
+                spectral_reg += torch.sum(torch.abs(param))
+    
+    # Handle multi-layer spectral models
+    elif hasattr(model, 'lstm') and hasattr(model.lstm, 'layers'):
+        for layer in model.lstm.layers:
+            for name, param in layer.cell.named_parameters():
+                if any(reg_param in name for reg_param in params_to_regularize):
+                    spectral_reg += torch.sum(torch.abs(param))
+    
+    return spectral_reg_cost * spectral_reg
+
+def do_one_epoch(model, model_name, criterion, optimizer, spectral_reg_cost, train_loader, device):
+    model.train()
+    train_loss_list = []
+    for inputs, targets in train_loader:
+        # Move data to GPU
+        inputs, targets = inputs.to(device, dtype=torch.float), targets.to(device, dtype=torch.int64)
+
+        # Zero the parameter gradients
+        optimizer.zero_grad()
+
+        # Forward pass
+        outputs = model(inputs)
+        
+        # Loss calculation
+        loss = criterion(outputs, targets)
+
+        # Spectral regularization (if applicable)
+        spectral_reg_loss = apply_spectral_regularization(model, model_name, spectral_reg_cost)
+        loss += spectral_reg_loss
+
+        # Backward pass
+        loss.backward()
+
+        #Implement gradient clipping
+        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+
+        optimizer.step()
+        train_loss_list.append(loss.item())
+
+    train_loss = np.mean(train_loss_list)
+
+    return train_loss
+
+def get_validation_loss(model, criterion, validation_loader, device):
+    model.eval()
+    validation_loss_list = []
+    with torch.no_grad():
+        for inputs, targets in validation_loader:
+            inputs, targets = inputs.to(device, dtype=torch.float), targets.to(device, dtype=torch.int64)      
+            outputs = model(inputs)
+            loss = criterion(outputs, targets)
+            validation_loss_list.append(loss.item())
+    validation_loss = np.mean(validation_loss_list)
+    return validation_loss
+
+
+def train_and_validate(
+        model, model_name, criterion, optimizer, spectral_reg_cost, train_loader, validation_loader, epochs, patience, device, results_folder_path
+        ):
+    train_losses = []
+    validation_losses = []
+    best_validation_loss = np.inf
+    best_validation_epoch = 0
+
+    if os.path.exists(results_folder_path):
+        shutil.rmtree(results_folder_path)
+
+    os.makedirs(results_folder_path)
+
+    for it in range(epochs):
+        # Get start time
+        t0 = datetime.now()
+
+        # One epoch of training
+        train_loss = do_one_epoch(model, model_name, criterion, optimizer, spectral_reg_cost, train_loader, device)
+
+        # Validation loss calculation
+        validation_loss = get_validation_loss(model, criterion, validation_loader, device)
+
+        # Save losses
+        train_losses.append(train_loss)
+        validation_losses.append(validation_loss)
+
+        # If the validation loss is the best so far, save the model
+        if validation_loss < best_validation_loss:
+            torch.save(model, os.path.join(results_folder_path, 'best_val_model_pytorch'))
+            best_validation_loss = validation_loss
+            best_validation_epoch = it
+            print('model saved')
+
+        # Print epoch statistics
+        dt = datetime.now() - t0
+        print(f'Epoch {it+1}/{epochs}, Train Loss: {train_loss:.4f}, Val Loss: {validation_loss:.4f}, Duration: {dt}, Best Val Epoch: {best_validation_epoch+1}')
+
+        # Implement early stopping
+        epochs_since_improvement = it - best_validation_epoch
+    
+        if epochs_since_improvement >= patience:
+            print(f'Early stopping triggered. No improvement for {patience} epochs, stopping at epoch {it+1}')
+            break
+        else:
+            patience_left = patience - epochs_since_improvement
+            print(f'Patience left: {patience_left}')
+
+    # Save train losses and validation losses as csv
+    np.savetxt(os.path.join(results_folder_path, f'train_losses.csv'), train_losses, delimiter=',')
+    np.savetxt(os.path.join(results_folder_path, f'validation_losses.csv'), validation_losses, delimiter=',')
