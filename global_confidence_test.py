@@ -5,7 +5,7 @@ This script performs a global test, with thresholding on prediction confidence, 
 import os
 
 # Do not move this, it must be placed before importing torch
-os.environ['CUDA_VISIBLE_DEVICES'] = '0' # This can be changed to select a different GPU in the machine
+os.environ['CUDA_VISIBLE_DEVICES'] = '1' # This can be changed to select a different GPU in the machine
 
 import yaml
 import torch

@@ -5,7 +5,7 @@ This is the testing script. It loads the test dataset, the best model obtained d
 import os
 
 # Do not move this, it must be placed before importing torch
-os.environ['CUDA_VISIBLE_DEVICES'] = '0' # This can be changed to select a different GPU in the machine
+os.environ['CUDA_VISIBLE_DEVICES'] = '1' # This can be changed to select a different GPU in the machine
 
 import shutil
 import yaml
