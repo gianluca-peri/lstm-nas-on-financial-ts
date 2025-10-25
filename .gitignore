@@ -4,4 +4,6 @@ data_analysis_results/
 test_results/
 lib/__pycache__/
 train_log.txt
+double_descent_log.txt
+double_descent_results/
 Results/
