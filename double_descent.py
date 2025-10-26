@@ -18,7 +18,7 @@ from lib.datasets import Dataset
 from lib import models
 from sklearn.metrics import accuracy_score, classification_report
 from matplotlib import pyplot as plt
-from torch.optim.lr_scheduler import StepLR
+from torch.optim.lr_scheduler import ReduceLROnPlateau
 
 # Downloading and extracting the FI-2010 dataset if not already done
 # This data is taken directly from the original DeepLOB repository
@@ -73,13 +73,25 @@ print(f'Percentage of overparametrization {percentage_of_overparametrization:.2f
 model.to(device)
 
 epochs = 200
-reg_strength = 0.0001
-learning_rate = 0.0001
+reg_strength = 1e-4
+learning_rate = 1e-4
+check_if_reg_is_working = True
 
 # Defining the loss function and the optimizer
 criterion = nn.CrossEntropyLoss()
-optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=reg_strength)
-scheduler = StepLR(optimizer, step_size=50, gamma=0.1)
+optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+# ReduceLROnPlateau: reduces learning rate when training loss plateaus
+# mode='min' because we want to minimize the loss
+# factor=0.5 reduces LR by half when plateau is detected
+# patience=10 waits for 10 epochs without improvement before reducing LR
+# verbose=True prints a message when LR is reduced
+scheduler = ReduceLROnPlateau(
+    optimizer=optimizer,
+    mode='min',
+    factor=0.5,
+    patience=10,
+    min_lr=1e-8
+    )
 
 # Starting the training
 # Note that this training function also saves the best model (in terms of validation accuracy) in the folder specified in config.yaml
@@ -89,6 +101,17 @@ model.train()
 
 train_losses = []
 validation_losses = []
+
+def spectral_regularization(loss, check_if_reg_is_working):
+    for name, param in model.lstm.cells.named_parameters():
+        if 'l2' in name:
+            loss += reg_strength * torch.sum(torch.abs(param))
+            if check_if_reg_is_working:
+                print('Regularization on the spectral parameters active')
+                check_if_reg_is_working = False
+    if check_if_reg_is_working:
+        raise Exception('Regularization not applied. Something is wrong!')
+    return loss, check_if_reg_is_working
 
 for epoch in range(epochs):
     start_time = datetime.now()
@@ -105,16 +128,20 @@ for epoch in range(epochs):
         loss.backward()
         train_loss += loss.item()
 
+        # Spectral LSTM Lasso regularization
+        loss, check_if_reg_is_working = spectral_regularization(loss, check_if_reg_is_working)
+
         # Gradient clipping seems necessary!
         torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
 
         optimizer.step()
 
-    scheduler.step()
-
     train_loss /= len(train_loader)
     train_losses.append(train_loss)
-    print(f'Training Loss: {train_loss:.4f}')
+    
+    # Step the scheduler with the training loss
+    # ReduceLROnPlateau monitors the loss and reduces LR when it plateaus
+    scheduler.step(train_loss)
 
     model.eval()
     with torch.no_grad():
@@ -127,10 +154,9 @@ for epoch in range(epochs):
         
         validation_loss /= len(val_loader)
         validation_losses.append(validation_loss)
-        print(f'Validation Loss: {validation_loss:.4f}')
 
     dt = datetime.now() - start_time
-    print(f'Epoch {epoch+1} completed in {dt}')
+    print(f'Epoch {epoch+1} completed in {dt}, Training Loss: {train_loss:.4f}, Validation Loss: {validation_loss:.4f}, LR: {optimizer.param_groups[0]["lr"]:.4f}')
 
 # Test the final model on the test set
 print('Testing the final model on the test set...')
