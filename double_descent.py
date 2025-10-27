@@ -72,7 +72,7 @@ print(f'Percentage of overparametrization {percentage_of_overparametrization:.2f
 # Moving the model to the selected device
 model.to(device)
 
-epochs = 200
+epochs = 250
 reg_strength = 1e-4
 learning_rate = 1e-4
 check_if_reg_is_working = True
@@ -89,8 +89,9 @@ scheduler = ReduceLROnPlateau(
     optimizer=optimizer,
     mode='min',
     factor=0.5,
-    patience=10,
-    min_lr=1e-8
+    patience=4,
+    threshold=1e-2,
+    threshold_mode='rel'
     )
 
 # Starting the training
@@ -101,6 +102,7 @@ model.train()
 
 train_losses = []
 validation_losses = []
+validation_accuracies = []
 
 def spectral_regularization(loss, check_if_reg_is_working):
     for name, param in model.lstm.cells.named_parameters():
@@ -139,24 +141,41 @@ for epoch in range(epochs):
     train_loss /= len(train_loader)
     train_losses.append(train_loss)
     
-    # Step the scheduler with the training loss
-    # ReduceLROnPlateau monitors the loss and reduces LR when it plateaus
-    scheduler.step(train_loss)
+    # Step the scheduler with the training loss only if loss is above a threshold
+    # This prevents reducing LR when the loss has already reached near-zero
+    loss_threshold = 1e-6
+    if train_loss > loss_threshold:
+        scheduler.step(train_loss)
+    else:
+        print(f'Loss ({train_loss:.6f}) is near zero, skipping scheduler step')
 
     model.eval()
     with torch.no_grad():
+        val_predictions = []
+        val_targets = []
         for inputs, targets in val_loader:
             inputs, targets = inputs.to(device, dtype=torch.float), targets.to(device, dtype=torch.int64)      
             outputs = model(inputs)
             loss = criterion(outputs, targets)
+            
+            # Get predictions for accuracy calculation
+            _, predictions = torch.max(outputs, 1)
+            val_predictions.append(predictions.cpu().numpy())
+            val_targets.append(targets.cpu().numpy())
 
             validation_loss += loss.item()
         
         validation_loss /= len(val_loader)
         validation_losses.append(validation_loss)
+        
+        # Calculate validation accuracy
+        val_predictions = np.concatenate(val_predictions)
+        val_targets = np.concatenate(val_targets)
+        val_accuracy = accuracy_score(val_targets, val_predictions)
+        validation_accuracies.append(val_accuracy)
 
     dt = datetime.now() - start_time
-    print(f'Epoch {epoch+1} completed in {dt}, Training Loss: {train_loss:.4f}, Validation Loss: {validation_loss:.4f}, LR: {optimizer.param_groups[0]["lr"]:.4f}')
+    print(f'Epoch {epoch+1} completed in {dt}, Training Loss: {train_loss:.4f}, Validation Loss: {validation_loss:.4f}, Validation Accuracy: {val_accuracy:.4f}, LR: {optimizer.param_groups[0]["lr"]:.4f}')
 
 # Test the final model on the test set
 print('Testing the final model on the test set...')
@@ -197,7 +216,9 @@ with open(results_save_path, 'w') as f:
     f.write(f'Final Test Classification report:\n\n{classification_report(all_targets, all_predictions, digits=4)}\n')
 
 # Save a plot of the training and validation losses
-plt.figure()
+plt.figure(figsize=(12, 5))
+
+plt.subplot(1, 2, 1)
 plt.plot(range(1, epochs+1), train_losses, label='Training Loss')
 plt.plot(range(1, epochs+1), validation_losses, label='Validation Loss')
 plt.xlabel('Epoch')
@@ -205,8 +226,33 @@ plt.ylabel('Loss')
 plt.title('Training and Validation Losses')
 plt.legend()
 plt.grid()
+
+plt.subplot(1, 2, 2)
+plt.plot(range(1, epochs+1), validation_accuracies, label='Validation Accuracy', color='green')
+plt.xlabel('Epoch')
+plt.ylabel('Accuracy')
+plt.title('Validation Accuracy')
+plt.legend()
+plt.grid()
+
+plt.tight_layout()
 loss_plot_save_path = os.path.join(save_folder_path, 'loss_plot.png')
 plt.savefig(loss_plot_save_path)
 print(f'Loss plot saved at {loss_plot_save_path}')
+
+# Save training and validation losses to CSV
+train_loss_save_path = os.path.join(save_folder_path, 'training_losses.csv')
+np.savetxt(train_loss_save_path, train_losses, delimiter=',', header='training_loss', comments='')
+print(f'Training losses saved at {train_loss_save_path}')
+
+# Save validation losses to CSV
+val_loss_save_path = os.path.join(save_folder_path, 'validation_losses.csv')
+np.savetxt(val_loss_save_path, validation_losses, delimiter=',', header='validation_loss', comments='')
+print(f'Validation losses saved at {val_loss_save_path}')
+
+# Save validation accuracies to CSV
+val_acc_save_path = os.path.join(save_folder_path, 'validation_accuracies.csv')
+np.savetxt(val_acc_save_path, validation_accuracies, delimiter=',', header='validation_accuracy', comments='')
+print(f'Validation accuracies saved at {val_acc_save_path}')
 
 
