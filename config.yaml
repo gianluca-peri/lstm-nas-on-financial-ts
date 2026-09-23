@@ -6,10 +6,10 @@ global_results_folder_path: 'Results'
 zip_path: 'data/data.zip'
 data_url: 'https://raw.githubusercontent.com/zcakhaa/DeepLOB-Deep-Convolutional-Neural-Networks-for-Limit-Order-Books/master/data/data.zip'
 use_gpu: true
-model: 'multilayerspectrallstm' # mlp, lstm, mlplstm, spectrallstm, multilayerlstm, multilayerspectrallstm, deepmultilayerspectrallstm, heavyspectrallstm, multilayerheavyspectrallstm, deeplob, spectraldeeplob
+model: 'spectrallstm' # mlp, lstm, mlplstm, spectrallstm, multilayerlstm, multilayerspectrallstm, deepmultilayerspectrallstm, heavyspectrallstm, multilayerheavyspectrallstm, deeplob, spectraldeeplob
 batch_size: 64
 future_window_class: 4 # 1 = 10, 2 = 20, 3 = 30, 4 = 50, 5 = 100
-learning_rate: 0.0001
+learning_rate: 0.005
 epochs: 200
 patience: 10
 spectral_reg_cost: 0.0001 # if 0 then regularization is off (if non zero only active for spectral models)
