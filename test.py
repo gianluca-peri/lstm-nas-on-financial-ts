@@ -36,16 +36,17 @@ else:
     device = torch.device('cpu')
     print('Using CPU')
 
-# Loading the test data
-data = np.loadtxt(os.path.join(config['data_folder_path'], 'Test_Dst_NoAuction_DecPre_CF_7.txt'))
+# Loading the test data (all 3 test days, stacked in time as in the original DeepLOB setup)
+data = np.hstack([
+    np.loadtxt(os.path.join(config['data_folder_path'], f'Test_Dst_NoAuction_DecPre_CF_{i}.txt'))
+    for i in (7, 8, 9)
+])
 
 # Creating the dataset with the custom Dataset class (see lib/Dataset.py)
 dataset_test = Dataset(data=data, k=config['future_window_class'], T=100)
 
 # Printing some information about the dataset
-number_of_0_classes = sum(1 for _, target in dataset_test if target == 0)
-number_of_1_classes = sum(1 for _, target in dataset_test if target == 1)
-number_of_2_classes = sum(1 for _, target in dataset_test if target == 2)
+number_of_0_classes, number_of_1_classes, number_of_2_classes = torch.bincount(dataset_test.y.long(), minlength=3).tolist()
 print('Number of elements in the test dataset:', len(dataset_test))
 print('Number of 0 classes in the test dataset:', number_of_0_classes)
 print('Number of 1 classes in the test dataset:', number_of_1_classes)
@@ -69,19 +70,20 @@ all_targets = []
 all_predictions = []
 target_names = ['class 0', 'class 1', 'class 2']
 
-for inputs, targets in tqdm(test_loader, desc="Testing"):
-    # Move to GPU
-    inputs, targets = inputs.to(device, dtype=torch.float), targets.to(device, dtype=torch.int64)
+with torch.no_grad():
+    for inputs, targets in tqdm(test_loader, desc="Testing"):
+        # Move to GPU
+        inputs, targets = inputs.to(device, dtype=torch.float), targets.to(device, dtype=torch.int64)
 
-    # Forward pass
-    outputs = model(inputs)
-    
-    # Get prediction
-    # torch.max returns both max and argmax
-    _, predictions = torch.max(outputs, 1)
+        # Forward pass
+        outputs = model(inputs)
 
-    all_targets.append(targets.cpu().numpy())
-    all_predictions.append(predictions.cpu().numpy())
+        # Get prediction
+        # torch.max returns both max and argmax
+        _, predictions = torch.max(outputs, 1)
+
+        all_targets.append(targets.cpu().numpy())
+        all_predictions.append(predictions.cpu().numpy())
 
 all_targets = np.concatenate(all_targets)    
 all_predictions = np.concatenate(all_predictions)  

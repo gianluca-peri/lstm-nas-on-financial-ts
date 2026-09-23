@@ -34,10 +34,16 @@ else:
     device = torch.device('cpu')
     print('Using CPU')
 
-# Loading the test data
-data = np.loadtxt(os.path.join(config['data_folder_path'], 'Test_Dst_NoAuction_DecPre_CF_7.txt'))
+# Loading the test data (all 3 test days, stacked in time as in the original DeepLOB setup)
+data = np.hstack([
+    np.loadtxt(os.path.join(config['data_folder_path'], f'Test_Dst_NoAuction_DecPre_CF_{i}.txt'))
+    for i in (7, 8, 9)
+])
 
 # Creating the dataset with the custom Dataset class (see lib/Dataset.py)
+# WARNING: the prediction horizon is taken from config.yaml and used for ALL models in the results folder,
+# so every model there must have been trained with this same future_window_class, otherwise it is
+# silently evaluated on the wrong labels
 dataset_test = Dataset(data=data, k=config['future_window_class'], T=100)
 
 # Creating the dataloader
@@ -81,22 +87,23 @@ for model_name in model_folders:
     
     num_predictions = 0
 
-    for inputs, targets in tqdm(test_loader, desc=f"Testing {model_name}"):
-        inputs, targets = inputs.to(device, dtype=torch.float), targets.to(device, dtype=torch.int64)
+    with torch.no_grad():
+        for inputs, targets in tqdm(test_loader, desc=f"Testing {model_name}"):
+            inputs, targets = inputs.to(device, dtype=torch.float), targets.to(device, dtype=torch.int64)
 
-        outputs = model(inputs)
-        probabilities = F.softmax(outputs, dim=1)
-        
-        max_probs, predictions = torch.max(probabilities, 1)
-        
-        # Selecting only predictions with confidence above the threshold
-        confident_mask = max_probs > CONFIDENCE_THRESHOLD
-        if confident_mask.sum() > 0:
-            confident_predictions.append(predictions[confident_mask].cpu().numpy())
-            confident_targets.append(targets[confident_mask].cpu().numpy())
-        
-        # Updating the number of predictions made
-        num_predictions += confident_mask.sum().item()
+            outputs = model(inputs)
+            probabilities = F.softmax(outputs, dim=1)
+
+            max_probs, predictions = torch.max(probabilities, 1)
+
+            # Selecting only predictions with confidence above the threshold
+            confident_mask = max_probs > CONFIDENCE_THRESHOLD
+            if confident_mask.sum() > 0:
+                confident_predictions.append(predictions[confident_mask].cpu().numpy())
+                confident_targets.append(targets[confident_mask].cpu().numpy())
+
+            # Updating the number of predictions made
+            num_predictions += confident_mask.sum().item()
 
     # Setting the accuracy at zero if no predictions were made
     # Else, calculating the accuracy normally on the confident predictions

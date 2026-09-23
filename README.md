@@ -26,7 +26,7 @@ The main test dataset for this project is the *FI-2010 dataset*, in line with th
    python train.py
    ```
 
-If the training takes a long time you can also run the train script using the shell script `run_training_in_background.sh` (tested on linux systems, remember to give it execution permissions with `chmod +x run_training_in_background.sh`).
+If the training takes a long time you can also run the train script using the shell script `run_train_in_background.sh` (tested on linux systems, remember to give it execution permissions with `chmod +x run_train_in_background.sh`).
 
 After training the results will be saved in the folder specified in the `config.yaml`, you can then run the script `test.py` to evaluate the model on the test set. You can then also run `data_analysis.py` to plot important metrics.
 

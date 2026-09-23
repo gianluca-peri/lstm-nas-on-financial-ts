@@ -49,9 +49,9 @@ def apply_spectral_regularization(model, model_name, spectral_reg_cost):
                 spectral_reg += torch.sum(torch.abs(param))
     
     # Handle multi-layer spectral models
-    elif hasattr(model, 'lstm') and hasattr(model.lstm, 'layers'):
-        for layer in model.lstm.layers:
-            for name, param in layer.cell.named_parameters():
+    elif hasattr(model, 'lstm') and hasattr(model.lstm, 'cells'):
+        for cell in model.lstm.cells:
+            for name, param in cell.named_parameters():
                 if any(reg_param in name for reg_param in params_to_regularize):
                     spectral_reg += torch.sum(torch.abs(param))
     
