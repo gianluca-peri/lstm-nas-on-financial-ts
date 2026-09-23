@@ -49,21 +49,32 @@ class SpectralLSTMCell(nn.Module):
             self.l2_diag.fill_(0.)
             self.l3_diag.fill_(1.)
 
-    def forward(self, x, states):
+    def compute_spectral_weights(self):
+        """
+        Builds the direct space weights from the spectral parameters (via broadcasting).
+        They depend only on the parameters, not on the inputs, so the layer computes them
+        once per forward pass instead of once per time step (same result, less compute and memory).
+        """
+        W21 = -self.l2_diag.unsqueeze(1) * self.varphi1
+        W32 = self.varphi2 * self.l2_diag.unsqueeze(0) - self.l3_diag.unsqueeze(1) * self.varphi2
+        W31 = (self.l3_diag.unsqueeze(1) * self.varphi2 - self.varphi2 * self.l2_diag.unsqueeze(0)) @ self.varphi1
+        return W21, W32, W31
+
+    def forward(self, x, states, weights=None):
         """
         Defines the forward pass of the LSTM cell.
+        weights are the precomputed spectral weights, if None they are computed here.
         """
+        if weights is None:
+            weights = self.compute_spectral_weights()
+        W21, W32, W31 = weights
+
         h_prev, c_prev = states
         combined = torch.cat((x, h_prev), dim=1)
 
         # Bias neuron activation
         ones = torch.ones(combined.size(0), 1, device=x.device)
         combined = torch.cat([combined, ones], dim=1)
-
-        # Spectral weights via broadcasting
-        W21 = -self.l2_diag.unsqueeze(1) * self.varphi1
-        W32 = self.varphi2 * self.l2_diag.unsqueeze(0) - self.l3_diag.unsqueeze(1) * self.varphi2
-        W31 = (self.l3_diag.unsqueeze(1) * self.varphi2 - self.varphi2 * self.l2_diag.unsqueeze(0)) @ self.varphi1
 
         # Apply spectral pass
         middle_activations = self.spectral_activation(torch.matmul(W21, combined.t()))
@@ -122,11 +133,14 @@ class SpectralLSTM(nn.Module):
         else:
             h_t, c_t = initial_states
 
+        # The spectral weights are constant during the forward pass, so they are built once and reused at every time step
+        weights = self.cell.compute_spectral_weights()
+
         # 3. Loop through the sequence and apply the cell
         outputs = []
         for t in range(seq_len):
             # Pass the input for the current time step and the current states
-            h_t, c_t = self.cell(x[t], (h_t, c_t))
+            h_t, c_t = self.cell(x[t], (h_t, c_t), weights)
             outputs.append(h_t)
 
         # 4. Stack the outputs and format the final output tensor
@@ -205,6 +219,9 @@ class MultilayerSpectralLSTM(nn.Module):
         else:
             current_h, current_c = initial_states
 
+        # The spectral weights are constant during the forward pass, so they are built once per layer and reused at every time step
+        weights = [cell.compute_spectral_weights() for cell in self.cells]
+
         # List to store the outputs of the last layer for each time step
         outputs = []
 
@@ -224,7 +241,7 @@ class MultilayerSpectralLSTM(nn.Module):
                 c_t = current_c[layer_idx]
 
                 # Pass input through the current layer's cell
-                h_next, c_next = self.cells[layer_idx](layer_input, (h_t, c_t))
+                h_next, c_next = self.cells[layer_idx](layer_input, (h_t, c_t), weights[layer_idx])
 
                 # Store the new states
                 next_h_states.append(h_next)
@@ -303,24 +320,35 @@ class HeavySpectralLSTMCell(nn.Module):
             self.l3_diag.fill_(0.)
             self.l4_diag.fill_(1.)
 
-
-    def forward(self, x, states):
+    def compute_spectral_weights(self):
         """
-        Defines the forward pass of the LSTM cell.
+        Builds the direct space weights from the spectral parameters (via broadcasting).
+        They depend only on the parameters, not on the inputs, so the layer computes them
+        once per forward pass instead of once per time step (same result, less compute and memory).
         """
-        h_prev, c_prev = states
-        combined = torch.cat((x, h_prev), dim=1)
-
-        # Bias neuron activation
-        ones = torch.ones(combined.size(0), 1, device=x.device)
-        combined = torch.cat([combined, ones], dim=1)
-        # Spectral weights via broadcasting
         W21 = -self.l2_diag.unsqueeze(1) * self.varphi1
         W32 = self.varphi2 * self.l2_diag.unsqueeze(0) - self.l3_diag.unsqueeze(1) * self.varphi2
         W43 = self.varphi3 * self.l3_diag.unsqueeze(0) - self.l4_diag.unsqueeze(1) * self.varphi3
         W31 = (self.l3_diag.unsqueeze(1) * self.varphi2 - self.varphi2 * self.l2_diag.unsqueeze(0)) @ self.varphi1
         W42 = (self.l4_diag.unsqueeze(1) * self.varphi3 - self.varphi3 * self.l3_diag.unsqueeze(0)) @ self.varphi2
         W41 = (self.varphi3 * self.l3_diag.unsqueeze(0) - self.l4_diag.unsqueeze(1) * self.varphi3) @ self.varphi2 @ self.varphi1
+        return W21, W32, W43, W31, W42, W41
+
+    def forward(self, x, states, weights=None):
+        """
+        Defines the forward pass of the LSTM cell.
+        weights are the precomputed spectral weights, if None they are computed here.
+        """
+        if weights is None:
+            weights = self.compute_spectral_weights()
+        W21, W32, W43, W31, W42, W41 = weights
+
+        h_prev, c_prev = states
+        combined = torch.cat((x, h_prev), dim=1)
+
+        # Bias neuron activation
+        ones = torch.ones(combined.size(0), 1, device=x.device)
+        combined = torch.cat([combined, ones], dim=1)
         # Apply spectral pass
         layer2_activations = self.spectral_activation(torch.matmul(W21, combined.t()))
         layer3_activations = self.spectral_activation(torch.matmul(W31, combined.t()) + torch.matmul(W32, layer2_activations))
@@ -385,11 +413,14 @@ class HeavySpectralLSTM(nn.Module):
         else:
             h_t, c_t = initial_states
 
+        # The spectral weights are constant during the forward pass, so they are built once and reused at every time step
+        weights = self.cell.compute_spectral_weights()
+
         # 3. Loop through the sequence and apply the cell
         outputs = []
         for t in range(seq_len):
             # Pass the input for the current time step and the current states
-            h_t, c_t = self.cell(x[t], (h_t, c_t))
+            h_t, c_t = self.cell(x[t], (h_t, c_t), weights)
             outputs.append(h_t)
 
         # 4. Stack the outputs and format the final output tensor
@@ -468,6 +499,9 @@ class MultilayerHeavySpectralLSTM(nn.Module):
         else:
             current_h, current_c = initial_states
 
+        # The spectral weights are constant during the forward pass, so they are built once per layer and reused at every time step
+        weights = [cell.compute_spectral_weights() for cell in self.cells]
+
         outputs = []
 
         # 3. Loop through the sequence
@@ -481,7 +515,7 @@ class MultilayerHeavySpectralLSTM(nn.Module):
                 h_t = current_h[layer_idx]
                 c_t = current_c[layer_idx]
 
-                h_next, c_next = cell(layer_input, (h_t, c_t))
+                h_next, c_next = cell(layer_input, (h_t, c_t), weights[layer_idx])
 
                 next_h_states.append(h_next)
                 next_c_states.append(c_next)
