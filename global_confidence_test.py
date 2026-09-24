@@ -1,5 +1,5 @@
 """
-This script performs a global test, with thresholding on prediction confidence, over multiple trained models stored in a specified results folder (as in config.yaml). For each model, it calculates and prints the accuracy and action fraction (the fraction of test samples for which the model made a prediction above the confidence threshold). The confidence threshold can be adjusted in the CONFIDENCE_THRESHOLD variable.
+This script performs a global test, with thresholding on prediction confidence, over all the trained models stored in the results folder (as in config.yaml). For each model and each confidence threshold in CONFIDENCE_THRESHOLDS, it computes the accuracy and the action fraction (the fraction of test samples for which the model made a prediction above the confidence threshold). The results are saved as a single image with 3 plots (accuracy vs threshold, action fraction vs threshold, accuracy vs action fraction) directly inside the results folder.
 """
 
 import os
@@ -11,13 +11,13 @@ import yaml
 import torch
 import numpy as np
 from tqdm import tqdm
+import matplotlib.pyplot as plt
 import torch.nn.functional as F
-from sklearn.metrics import accuracy_score
 
 from lib.datasets import Dataset
 
-# Setting the confidence threshold for the global test
-CONFIDENCE_THRESHOLD = 0.9
+# Setting the confidence thresholds for the global test
+CONFIDENCE_THRESHOLDS = np.round(np.arange(0.3, 0.91, 0.1), 1)
 
 # Loading the config
 with open("config.yaml", "r") as file:
@@ -56,77 +56,63 @@ results_folder = config['global_results_folder_path']
 if not os.path.exists(results_folder):
     raise Exception(f"Results folder '{results_folder}' does not exist. Exiting.")
 
-results = []
-model_folders = [f for f in os.listdir(results_folder) if os.path.isdir(os.path.join(results_folder, f))]
+model_folders = sorted(f for f in os.listdir(results_folder) if os.path.isdir(os.path.join(results_folder, f)))
 
 # Handling the case where the results folder does not contain any model folders
 if len(model_folders) == 0:
     raise Exception(f"No model folders found in '{results_folder}'. Exiting.")
 
+# Pyplot specs
+
+# font size
+plt.rcParams.update({'font.size': 18})
+
+fig, (ax_acc, ax_frac, ax_tradeoff) = plt.subplots(1, 3, figsize=(17, 5))
+
 # Looping over all model folders in the results folder
 for model_name in model_folders:
-    print(f"Testing model: {model_name}")
     model_path = os.path.join(results_folder, model_name, 'training_results', 'best_val_model_pytorch')
-    
+
     if not os.path.exists(model_path):
         print(f"Model not found for {model_name}, skipping.")
         continue
-    
-    # Loading the model
+
+    # Loading the model, moving it to the selected device and setting it to evaluation mode
     model = torch.load(model_path, weights_only=False)
-
-    # Moving the model to the selected device
     model.to(device)
-
-    # Setting the model to evaluation mode
     model.eval()
 
-    all_targets = []
-    confident_predictions = []
-    confident_targets = []
-    
-    num_predictions = 0
-
+    # Collecting confidence and correctness of every test prediction (computed once, reused for all thresholds)
+    confidences, correct = [], []
     with torch.no_grad():
         for inputs, targets in tqdm(test_loader, desc=f"Testing {model_name}"):
             inputs, targets = inputs.to(device, dtype=torch.float), targets.to(device, dtype=torch.int64)
+            max_probs, predictions = torch.max(F.softmax(model(inputs), dim=1), 1)
+            confidences.append(max_probs.cpu().numpy())
+            correct.append((predictions == targets).cpu().numpy())
+    confidences, correct = np.concatenate(confidences), np.concatenate(correct)
 
-            outputs = model(inputs)
-            probabilities = F.softmax(outputs, dim=1)
+    # Computing accuracy and action fraction for each threshold (accuracy is NaN if no predictions were made)
+    accuracies, action_fractions = [], []
+    for threshold in CONFIDENCE_THRESHOLDS:
+        mask = confidences > threshold
+        accuracies.append(correct[mask].mean() if mask.any() else np.nan)
+        action_fractions.append(mask.mean())
 
-            max_probs, predictions = torch.max(probabilities, 1)
+    ax_acc.plot(CONFIDENCE_THRESHOLDS, accuracies, marker='o', label=model_name)
+    ax_frac.plot(CONFIDENCE_THRESHOLDS, action_fractions, marker='o', label=model_name)
+    ax_tradeoff.plot(action_fractions, accuracies, marker='o', label=model_name)
 
-            # Selecting only predictions with confidence above the threshold
-            confident_mask = max_probs > CONFIDENCE_THRESHOLD
-            if confident_mask.sum() > 0:
-                confident_predictions.append(predictions[confident_mask].cpu().numpy())
-                confident_targets.append(targets[confident_mask].cpu().numpy())
+ax_acc.set(xlabel='Confidence threshold', ylabel='Accuracy', title='Accuracy vs confidence threshold')
+ax_frac.set(xlabel='Confidence threshold', ylabel='Action fraction', title='Action fraction vs confidence threshold')
+ax_tradeoff.set(xlabel='Action fraction', ylabel='Accuracy', title='Accuracy vs action fraction')
+for ax in (ax_acc, ax_frac, ax_tradeoff):
+    ax.grid(alpha=0.6)
+    ax.set_box_aspect(1)
+handles, labels = ax_tradeoff.get_legend_handles_labels()
+fig.legend(handles, labels, loc='lower center', ncol=len(labels), frameon=False)
 
-            # Updating the number of predictions made
-            num_predictions += confident_mask.sum().item()
-
-    # Setting the accuracy at zero if no predictions were made
-    # Else, calculating the accuracy normally on the confident predictions
-    if len(confident_predictions) > 0:
-        # Note: the concatenation is really necessary: we are working with batches
-        confident_predictions = np.concatenate(confident_predictions)
-        confident_targets = np.concatenate(confident_targets)
-        accuracy = accuracy_score(confident_targets, confident_predictions)
-    else:
-        accuracy = 0
-
-    # Calculating the action fraction
-    action_fraction = num_predictions / len(dataset_test)
-    
-    results.append({
-        'model': model_name,
-        'accuracy': accuracy,
-        'action_fraction': action_fraction
-    })
-
-print("\n--- Global Confidence Test Results ---")
-print(f"Confidence Threshold: {CONFIDENCE_THRESHOLD}\n")
-print("{:<30} | {:<15} | {:<20}".format("Model", "Accuracy", "Action Fraction"))
-print("-" * 65)
-for result in results:
-    print("{:<30} | {:<15.4f} | {:<20.4f}".format(result['model'], result['accuracy'], result['action_fraction']))
+fig.tight_layout(w_pad=5, rect=(0, 0.08, 1, 1))
+output_path = os.path.join(results_folder, 'global_confidence_test.png')
+fig.savefig(output_path, dpi=150, bbox_inches='tight')
+print(f"Saved plot to {output_path}")
