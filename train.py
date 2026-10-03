@@ -65,9 +65,9 @@ print('Creating the datasets...')
 dataset_train = Dataset(data=train, k=config['future_window_class'], T=100)
 dataset_val = Dataset(data=val, k=config['future_window_class'], T=100)
 
-# The custom spectral LSTMs are compiled with torch.compile (their Python time loop is very slow otherwise), the other models are not
-spectral_lstm_models = ['spectrallstm', 'multilayerspectrallstm', 'deepmultilayerspectrallstm', 'heavyspectrallstm', 'multilayerheavyspectrallstm']
-use_compile = config['model'] in spectral_lstm_models
+# The custom spectral LSTMs and their LayerNorm baselines are compiled with torch.compile (their Python time loop is very slow otherwise), the other models are not
+compiled_models = ['spectrallstm', 'multilayerspectrallstm', 'deepmultilayerspectrallstm', 'heavyspectrallstm', 'multilayerheavyspectrallstm', 'layernormlstm', 'multilayerlayernormlstm']
+use_compile = config['model'] in compiled_models
 
 # Creating the dataloaders
 # The last smaller training batch is always dropped (compiled models need a fixed batch shape)
@@ -88,6 +88,12 @@ elif config['model'] == 'spectrallstm':
 elif config['model'] == 'multilayerlstm':
     print('Using Multilayer LSTM model')
     model = models.MultilayerLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2)
+elif config['model'] == 'layernormlstm':
+    print('Using LayerNorm LSTM model')
+    model = models.LayerNormLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
+elif config['model'] == 'multilayerlayernormlstm':
+    print('Using Multilayer LayerNorm LSTM model')
+    model = models.MultilayerLayerNormLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2)
 elif config['model'] == 'multilayerspectrallstm':
     print('Using Multilayer Spectral LSTM model')
     model = models.MultilayerSpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2)

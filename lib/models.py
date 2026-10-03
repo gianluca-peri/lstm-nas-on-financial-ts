@@ -5,7 +5,7 @@ This module contains various neural network models for time series classificatio
 import torch
 from torch import nn
 
-from .direct_space_lstms import SimpleLSTM, MLPLSTM
+from .direct_space_lstms import SimpleLSTM, MLPLSTM, LayerNormLSTM, MultilayerLayerNormLSTM
 from .spectral_lstms import SpectralLSTM, MultilayerSpectralLSTM, HeavySpectralLSTM, MultilayerHeavySpectralLSTM
 
 class SimpleMLPClassifier(nn.Module):
@@ -110,6 +110,52 @@ class MultilayerLSTMClassifier(nn.Module):
         # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
         self.input_norm = nn.BatchNorm1d(input_size)
         self.lstm = nn.LSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
+        self.fc = nn.Linear(hidden_size, output_size)
+
+    def forward(self, x):
+        # Reshaping to make the data work with the LSTM architecture
+        # x is 4D here: (batch, channels, height, width)
+        # Collapse channel dimension
+        x = x.squeeze(1)
+        # x is now 3D: (batch, sequence_length, features)
+        x = self.input_norm(x.transpose(1, 2)).transpose(1, 2)
+        x, _ = self.lstm(x)
+        x = x[:, -1, :]
+        x = self.fc(x)
+        return x
+    
+class LayerNormLSTMClassifier(nn.Module):
+    """
+    A LSTM classifier with a LayerNorm on the gates (fair direct space baseline for the SpectralLSTMClassifier).
+    """
+    def __init__(self, input_size, hidden_size, output_size):
+        super(LayerNormLSTMClassifier, self).__init__()
+        # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
+        self.input_norm = nn.BatchNorm1d(input_size)
+        self.lstm = LayerNormLSTM(input_size, hidden_size, batch_first=True)
+        self.fc = nn.Linear(hidden_size, output_size)
+
+    def forward(self, x):
+        # Reshaping to make the data work with the LSTM architecture
+        # x is 4D here: (batch, channels, height, width)
+        # Collapse channel dimension
+        x = x.squeeze(1)
+        # x is now 3D: (batch, sequence_length, features)
+        x = self.input_norm(x.transpose(1, 2)).transpose(1, 2)
+        x, _ = self.lstm(x)
+        x = x[:, -1, :]
+        x = self.fc(x)
+        return x
+
+class MultilayerLayerNormLSTMClassifier(nn.Module):
+    """
+    A multi-layer LSTM classifier with a LayerNorm on the gates (fair direct space baseline for the MultilayerSpectralLSTMClassifier).
+    """
+    def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.0):
+        super(MultilayerLayerNormLSTMClassifier, self).__init__()
+        # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
+        self.input_norm = nn.BatchNorm1d(input_size)
+        self.lstm = MultilayerLayerNormLSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
     def forward(self, x):
