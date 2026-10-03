@@ -14,6 +14,7 @@ import yaml
 import torch
 from torch import nn
 import numpy as np
+from datetime import datetime
 
 from lib.datasets import Dataset
 from lib import models
@@ -64,9 +65,14 @@ print('Creating the datasets...')
 dataset_train = Dataset(data=train, k=config['future_window_class'], T=100)
 dataset_val = Dataset(data=val, k=config['future_window_class'], T=100)
 
+# The custom spectral LSTMs are compiled with torch.compile (their Python time loop is very slow otherwise), the other models are not
+spectral_lstm_models = ['spectrallstm', 'multilayerspectrallstm', 'deepmultilayerspectrallstm', 'heavyspectrallstm', 'multilayerheavyspectrallstm']
+use_compile = config['model'] in spectral_lstm_models
+
 # Creating the dataloaders
+# The last smaller training batch is always dropped (compiled models need a fixed batch shape)
 print('Creating the dataloaders...')
-train_loader = torch.utils.data.DataLoader(dataset=dataset_train, batch_size=config['batch_size'], shuffle=True)
+train_loader = torch.utils.data.DataLoader(dataset=dataset_train, batch_size=config['batch_size'], shuffle=True, drop_last=True)
 val_loader = torch.utils.data.DataLoader(dataset=dataset_val, batch_size=config['batch_size'], shuffle=False)
 
 # Selecting the model to use
@@ -115,6 +121,12 @@ print(f'Percentage of overparametrization {percentage_of_overparametrization:.2f
 
 # Moving the model to the selected device
 model.to(device)
+
+# Compiling the custom spectral LSTMs (the compiled model shares the parameters with the original one)
+if use_compile:
+    print(f'Compile start: {datetime.now()}')
+    model = torch.compile(model, mode='reduce-overhead')
+    print(f'Compile end: {datetime.now()}')
 
 # Defining the loss function and the optimizer
 criterion = nn.CrossEntropyLoss()

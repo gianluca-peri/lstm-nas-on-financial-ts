@@ -133,7 +133,8 @@ def train_and_validate(
 
         # If the validation loss is the best so far, save the model
         if validation_loss < best_validation_loss:
-            torch.save(model, os.path.join(results_folder_path, 'best_val_model_pytorch'))
+            # A compiled model is saved as the original module (_orig_mod), so it loads as usual in the test scripts
+            torch.save(getattr(model, '_orig_mod', model), os.path.join(results_folder_path, 'best_val_model_pytorch'))
             best_validation_loss = validation_loss
             best_validation_epoch = it
             print('model saved')
