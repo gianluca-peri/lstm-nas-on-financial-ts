@@ -9,12 +9,12 @@ import os
 os.environ['CUDA_VISIBLE_DEVICES'] = '1' # This can be changed to select a different GPU in the machine
 
 import urllib.request
+import warnings
 import zipfile
 import yaml
 import torch
 from torch import nn
 import numpy as np
-from datetime import datetime
 
 from lib.datasets import Dataset
 from lib import models
@@ -124,9 +124,10 @@ model.to(device)
 
 # Compiling the custom spectral LSTMs (the compiled model shares the parameters with the original one)
 if use_compile:
-    print(f'Compile start: {datetime.now()}')
+    print('The model will be compiled with torch.compile, the compilation happens during the first batches (so the first epoch is slower)')
+    # TF32 is left off on purpose (same numerics as the uncompiled models), so its warning is silenced
+    warnings.filterwarnings('ignore', message='TensorFloat32')
     model = torch.compile(model, mode='reduce-overhead')
-    print(f'Compile end: {datetime.now()}')
 
 # Defining the loss function and the optimizer
 criterion = nn.CrossEntropyLoss()
