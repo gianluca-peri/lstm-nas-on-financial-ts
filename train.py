@@ -133,6 +133,8 @@ train_and_validate(
     val_loader,
     epochs=config['epochs'],
     patience=config['patience'],
+    lr_patience=config['lr_patience'],
+    lr_factor=config['lr_factor'],
     device=device,
     results_folder_path=config['training_results_folder_path']
 )

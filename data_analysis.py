@@ -76,10 +76,10 @@ def analyze_multilayer_spectral_model(model, eigenvalue_params):
     and individual distributions for each parameter specified in eigenvalue_params,
     for each layer in the model.
     """
-    for layer_idx, layer in enumerate(model.lstm.layers, 1):
+    for layer_idx, cell in enumerate(model.lstm.cells, 1):
         # Global eigenvalues distribution for this layer
         plot_eigenvalue_distribution(
-            layer.cell.named_parameters(),
+            cell.named_parameters(),
             eigenvalue_params.keys(),
             f'Layer {layer_idx} Spectral Model Eigenvalues Distribution',
             f'layer_{layer_idx}_eigenvalues_distribution.png',
@@ -89,7 +89,7 @@ def analyze_multilayer_spectral_model(model, eigenvalue_params):
         # Individual eigenvalue distributions for this layer
         for param_name, (title, filename) in eigenvalue_params.items():
             plot_eigenvalue_distribution(
-                layer.cell.named_parameters(),
+                cell.named_parameters(),
                 [param_name],
                 f'Layer {layer_idx} {title}',
                 f'layer_{layer_idx}_{filename}'

@@ -104,12 +104,13 @@ def get_validation_loss(model, criterion, validation_loader, device):
 
 
 def train_and_validate(
-        model, model_name, criterion, optimizer, spectral_reg_cost, train_loader, validation_loader, epochs, patience, device, results_folder_path
+        model, model_name, criterion, optimizer, spectral_reg_cost, train_loader, validation_loader, epochs, patience, lr_patience, lr_factor, device, results_folder_path
         ):
     train_losses = []
     validation_losses = []
     best_validation_loss = np.inf
     best_validation_epoch = 0
+    last_lr_reduction_epoch = 0
 
     if os.path.exists(results_folder_path):
         shutil.rmtree(results_folder_path)
@@ -139,7 +140,8 @@ def train_and_validate(
 
         # Print epoch statistics
         dt = datetime.now() - t0
-        print(f'Epoch {it+1}/{epochs}, Train Loss: {train_loss:.4f}, Val Loss: {validation_loss:.4f}, Duration: {dt}, Best Val Epoch: {best_validation_epoch+1}')
+        current_lr = optimizer.param_groups[0]['lr']
+        print(f'Epoch {it+1}/{epochs}, Train Loss: {train_loss:.4f}, Val Loss: {validation_loss:.4f}, LR: {current_lr:.2e}, Duration: {dt}, Best Val Epoch: {best_validation_epoch+1}')
 
         # Implement early stopping
         epochs_since_improvement = it - best_validation_epoch
@@ -150,6 +152,13 @@ def train_and_validate(
         else:
             patience_left = patience - epochs_since_improvement
             print(f'Patience left: {patience_left}')
+
+        # Reduce the learning rate if there has been no improvement for lr_patience epochs (counted from the last improvement or the last reduction)
+        if it - max(best_validation_epoch, last_lr_reduction_epoch) >= lr_patience:
+            for param_group in optimizer.param_groups:
+                param_group['lr'] *= lr_factor
+            last_lr_reduction_epoch = it
+            print(f'No improvement for {lr_patience} epochs, learning rate reduced to {optimizer.param_groups[0]["lr"]:.2e}')
 
     # Save train losses and validation losses as csv
     np.savetxt(os.path.join(results_folder_path, f'train_losses.csv'), train_losses, delimiter=',')
