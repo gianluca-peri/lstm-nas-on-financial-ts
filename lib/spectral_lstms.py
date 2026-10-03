@@ -436,7 +436,7 @@ class MultilayerHeavySpectralLSTM(nn.Module):
     """
     A simple implementation of a multi-layer Heavy Spectral LSTM.
     """
-    def __init__(self, input_size, hidden_size, num_layers=2, dropout=0.1, batch_first=False):
+    def __init__(self, input_size, hidden_size, num_layers=2, dropout=0.0, batch_first=False):
         """
         Initializes the MultilayerHeavySpectralLSTM layer.
         This is a spectral LSTM with up to 4 layers in the gates and the option to have multiple layers of LSTM.

@@ -96,7 +96,7 @@ class MultilayerLSTMClassifier(nn.Module):
     """
     A multi-layer LSTM classifier for time series data.
     """
-    def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.1):
+    def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.0):
         super(MultilayerLSTMClassifier, self).__init__()
         self.lstm = nn.LSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
@@ -118,7 +118,7 @@ class MultilayerSpectralLSTMClassifier(nn.Module):
     It applies SPARCS (SPectral ARChitecture Search) to start as a normal LSTM and
     then, if needed, it can expand to something that has a non-linearity in the gates.
     """
-    def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.1):
+    def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.0):
         super(MultilayerSpectralLSTMClassifier, self).__init__()
         self.lstm = MultilayerSpectralLSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
@@ -160,7 +160,7 @@ class MultilayerHeavySpectralLSTMClassifier(nn.Module):
     A multi-layer heavy spectral LSTM classifier for time series data.
     It has up to 4 layers in the gates and the option to have multiple layers of LSTM.
     """
-    def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.1):
+    def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.0):
         super(MultilayerHeavySpectralLSTMClassifier, self).__init__()
         self.lstm = MultilayerHeavySpectralLSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)

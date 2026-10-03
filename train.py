@@ -87,13 +87,13 @@ elif config['model'] == 'spectrallstm':
     model = models.SpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
 elif config['model'] == 'multilayerlstm':
     print('Using Multilayer LSTM model')
-    model = models.MultilayerLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2, dropout=0.2)
+    model = models.MultilayerLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2)
 elif config['model'] == 'multilayerspectrallstm':
     print('Using Multilayer Spectral LSTM model')
-    model = models.MultilayerSpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2, dropout=0.2)
+    model = models.MultilayerSpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2)
 elif config['model'] == 'deepmultilayerspectrallstm':
     print('Using Deep Multilayer Spectral LSTM model')
-    model = models.MultilayerSpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=3, dropout=0.3)
+    model = models.MultilayerSpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=3)
 elif config['model'] == 'lstm':
     print('Using Simple LSTM model')
     model = models.SimpleLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
@@ -102,7 +102,7 @@ elif config['model'] == 'heavyspectrallstm':
     model = models.HeavySpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
 elif config['model'] == 'multilayerheavyspectrallstm':
     print('Using Multilayer Heavy Spectral LSTM model')
-    model = models.MultilayerHeavySpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2, dropout=0.2)
+    model = models.MultilayerHeavySpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2)
 elif config['model'] == 'mlp':
     print('Using MLP model')
     model = models.SimpleMLPClassifier(time_series_length=100, time_series_features_length=40, hidden_dim=64)
