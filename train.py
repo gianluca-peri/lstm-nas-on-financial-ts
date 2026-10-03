@@ -142,6 +142,7 @@ train_and_validate(
     criterion,
     optimizer,
     config['spectral_reg_cost'],
+    config['eigenvector_reg_cost'],
     train_loader,
     val_loader,
     epochs=config['epochs'],

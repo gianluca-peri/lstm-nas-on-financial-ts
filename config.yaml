@@ -15,3 +15,4 @@ patience: 10
 lr_patience: 5 # the learning rate is multiplied by lr_factor after lr_patience epochs without validation improvement
 lr_factor: 0.5
 spectral_reg_cost: 0.0001 # if 0 then regularization is off (if non zero only active for spectral models)
+eigenvector_reg_cost: 0.0001 # pushes the norm of each eigenvector (varphi column) towards 1, if 0 it is off (only active for spectral models)

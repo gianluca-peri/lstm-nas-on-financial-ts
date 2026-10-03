@@ -35,6 +35,8 @@ class SimpleLSTMClassifier(nn.Module):
     """
     def __init__(self, input_size, hidden_size, output_size):
         super(SimpleLSTMClassifier, self).__init__()
+        # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
+        self.input_norm = nn.BatchNorm1d(input_size)
         self.lstm = SimpleLSTM(input_size, hidden_size, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
@@ -44,6 +46,7 @@ class SimpleLSTMClassifier(nn.Module):
         # Collapse channel dimension
         x = x.squeeze(1)
         # x is now 3D: (batch, sequence_length, features)
+        x = self.input_norm(x.transpose(1, 2)).transpose(1, 2)
         x, _ = self.lstm(x)
         x = x[:, -1, :]
         x = self.fc(x)
@@ -56,6 +59,8 @@ class MLPLSTMClassifier(nn.Module):
     """
     def __init__(self, input_size, hidden_size, output_size):
         super(MLPLSTMClassifier, self).__init__()
+        # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
+        self.input_norm = nn.BatchNorm1d(input_size)
         self.lstm = MLPLSTM(input_size, hidden_size, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
@@ -65,6 +70,7 @@ class MLPLSTMClassifier(nn.Module):
         # Collapse channel dimension
         x = x.squeeze(1)
         # x is now 3D: (batch, sequence_length, features)
+        x = self.input_norm(x.transpose(1, 2)).transpose(1, 2)
         x, _ = self.lstm(x)
         x = x[:, -1, :]
         x = self.fc(x)
@@ -78,6 +84,8 @@ class SpectralLSTMClassifier(nn.Module):
     """
     def __init__(self, input_size, hidden_size, output_size):
         super(SpectralLSTMClassifier, self).__init__()
+        # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
+        self.input_norm = nn.BatchNorm1d(input_size)
         self.lstm = SpectralLSTM(input_size, hidden_size, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
@@ -87,6 +95,7 @@ class SpectralLSTMClassifier(nn.Module):
         # Collapse channel dimension
         x = x.squeeze(1)
         # x is now 3D: (batch, sequence_length, features)
+        x = self.input_norm(x.transpose(1, 2)).transpose(1, 2)
         x, _ = self.lstm(x)
         x = x[:, -1, :]
         x = self.fc(x)
@@ -98,6 +107,8 @@ class MultilayerLSTMClassifier(nn.Module):
     """
     def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.0):
         super(MultilayerLSTMClassifier, self).__init__()
+        # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
+        self.input_norm = nn.BatchNorm1d(input_size)
         self.lstm = nn.LSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
@@ -107,6 +118,7 @@ class MultilayerLSTMClassifier(nn.Module):
         # Collapse channel dimension
         x = x.squeeze(1)
         # x is now 3D: (batch, sequence_length, features)
+        x = self.input_norm(x.transpose(1, 2)).transpose(1, 2)
         x, _ = self.lstm(x)
         x = x[:, -1, :]
         x = self.fc(x)
@@ -120,6 +132,8 @@ class MultilayerSpectralLSTMClassifier(nn.Module):
     """
     def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.0):
         super(MultilayerSpectralLSTMClassifier, self).__init__()
+        # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
+        self.input_norm = nn.BatchNorm1d(input_size)
         self.lstm = MultilayerSpectralLSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
@@ -129,6 +143,7 @@ class MultilayerSpectralLSTMClassifier(nn.Module):
         # Collapse channel dimension
         x = x.squeeze(1)
         # x is now 3D: (batch, sequence_length, features)
+        x = self.input_norm(x.transpose(1, 2)).transpose(1, 2)
         x, _ = self.lstm(x)
         x = x[:, -1, :]
         x = self.fc(x)
@@ -141,6 +156,8 @@ class HeavySpectralLSTMClassifier(nn.Module):
     """
     def __init__(self, input_size, hidden_size, output_size):
         super(HeavySpectralLSTMClassifier, self).__init__()
+        # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
+        self.input_norm = nn.BatchNorm1d(input_size)
         self.lstm = HeavySpectralLSTM(input_size, hidden_size, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
@@ -150,6 +167,7 @@ class HeavySpectralLSTMClassifier(nn.Module):
         # Collapse channel dimension
         x = x.squeeze(1)
         # x is now 3D: (batch, sequence_length, features)
+        x = self.input_norm(x.transpose(1, 2)).transpose(1, 2)
         x, _ = self.lstm(x)
         x = x[:, -1, :]
         x = self.fc(x)
@@ -162,6 +180,8 @@ class MultilayerHeavySpectralLSTMClassifier(nn.Module):
     """
     def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.0):
         super(MultilayerHeavySpectralLSTMClassifier, self).__init__()
+        # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
+        self.input_norm = nn.BatchNorm1d(input_size)
         self.lstm = MultilayerHeavySpectralLSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
     
@@ -171,6 +191,7 @@ class MultilayerHeavySpectralLSTMClassifier(nn.Module):
         # Collapse channel dimension
         x = x.squeeze(1)
         # x is now 3D: (batch, sequence_length, features)
+        x = self.input_norm(x.transpose(1, 2)).transpose(1, 2)
         x, _ = self.lstm(x)
         x = x[:, -1, :]
         x = self.fc(x)
