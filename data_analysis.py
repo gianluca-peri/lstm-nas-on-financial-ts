@@ -17,7 +17,7 @@ from lib.utils import plot_loss_curves
 
 def plot_eigenvalue_distribution(params, param_filters, title, filename, layer_prefix=""):
     """
-    Plot histogram of eigenvalues for given parameters.
+    Plot histogram of the modulus of the eigenvalues for given parameters.
 
     params: iterable of (name, parameter) tuples from model.named_parameters()
     param_filters: list of strings to filter parameter names
@@ -32,10 +32,10 @@ def plot_eigenvalue_distribution(params, param_filters, title, filename, layer_p
         for filter_name in param_filters:
             if filter_name in name:
                 label = f"{layer_prefix}{name}" if layer_prefix else name
-                plt.hist(param.detach().cpu().numpy(), bins=50, alpha=0.5, label=label)
+                plt.hist(np.abs(param.detach().cpu().numpy()), bins=50, alpha=0.5, label=label)
     
     plt.title(title)
-    plt.xlabel('Value')
+    plt.xlabel('|Value|')
     plt.ylabel('Frequency')
     if len(param_filters) > 1:
         plt.legend()

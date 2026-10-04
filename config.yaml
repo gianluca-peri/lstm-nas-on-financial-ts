@@ -6,7 +6,7 @@ global_results_folder_path: 'Results'
 zip_path: 'data/data.zip'
 data_url: 'https://raw.githubusercontent.com/zcakhaa/DeepLOB-Deep-Convolutional-Neural-Networks-for-Limit-Order-Books/master/data/data.zip'
 use_gpu: true
-model: 'deeplob' # mlp, lstm, mlplstm, spectrallstm, layernormlstm, multilayerlstm, multilayerlayernormlstm, multilayerspectrallstm, deepmultilayerspectrallstm, heavyspectrallstm, multilayerheavyspectrallstm, deeplob, spectraldeeplob
+model: 'multilayerlstm' # mlp, lstm, mlplstm, spectrallstm, layernormlstm, multilayerlstm, multilayerlayernormlstm, multilayerspectrallstm, deepmultilayerspectrallstm, heavyspectrallstm, multilayerheavyspectrallstm, deeplob, spectraldeeplob
 batch_size: 64
 future_window_class: 4 # 0 = 10, 1 = 20, 2 = 30, 3 = 50, 4 = 100
 learning_rate: 0.001
@@ -14,5 +14,6 @@ epochs: 200
 patience: 10
 lr_patience: 5 # the learning rate is multiplied by lr_factor after lr_patience epochs without validation improvement
 lr_factor: 0.5
-spectral_reg_cost: 0.0 # if 0 then regularization is off (if non zero only active for spectral models)
+spectral_reg_cost: 0.00001 # if 0 then regularization is off (if non zero only active for spectral models)
 eigenvector_reg_cost: 0.0001 # pushes the norm of each eigenvector (varphi column) towards 1, if 0 it is off (only active for spectral models)
+dropout: 0.2 # dropout between the LSTM layers, only for the multilayer models (multilayerlstm, multilayerlayernormlstm, multilayerspectrallstm, deepmultilayerspectrallstm, multilayerheavyspectrallstm), 0 means off
