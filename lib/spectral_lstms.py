@@ -156,7 +156,7 @@ class MultilayerSpectralLSTM(nn.Module):
     """
     A simple implementation of a multi-layer Spectral LSTM.
     """
-    def __init__(self, input_size, hidden_size, num_layers=2, dropout=0.0, batch_first=False):
+    def __init__(self, input_size, hidden_size, num_layers=2, batch_first=False):
         """
         Initializes the MultilayerSpectralLSTM layer.
 
@@ -164,9 +164,6 @@ class MultilayerSpectralLSTM(nn.Module):
             input_size (int): The number of expected features in the input `x`.
             hidden_size (int): The number of features in the hidden state `h`.
             num_layers (int): Number of recurrent layers.
-            dropout (float): If non-zero, introduces a Dropout layer on the outputs
-                             of each LSTM layer except the last layer, with dropout
-                             probability equal to `dropout`. Default: 0.0
             batch_first (bool): If True, then the input and output tensors are
                                 provided as (batch, seq, feature). Default: False
                                 (seq, batch, feature).
@@ -175,7 +172,6 @@ class MultilayerSpectralLSTM(nn.Module):
         self.input_size = input_size
         self.hidden_size = hidden_size
         self.num_layers = num_layers
-        self.dropout_prob = dropout
         self.batch_first = batch_first
 
         self.cells = nn.ModuleList()
@@ -184,9 +180,6 @@ class MultilayerSpectralLSTM(nn.Module):
             # Input size for the first layer is `input_size`, for others it's `hidden_size`
             layer_input_size = input_size if i == 0 else hidden_size
             self.cells.append(SpectralLSTMCell(layer_input_size, hidden_size))
-
-        # Create dropout layer if needed
-        self.dropout = nn.Dropout(dropout) if dropout > 0.0 else None
 
     def forward(self, x, initial_states=None):
         """
@@ -249,10 +242,6 @@ class MultilayerSpectralLSTM(nn.Module):
 
                 # The input for the next layer is the output of the current layer
                 layer_input = h_next
-
-                # Apply dropout if it's not the last layer
-                if self.dropout is not None and layer_idx < self.num_layers - 1:
-                    layer_input = self.dropout(layer_input)
 
             # Update the hidden and cell states for the next time step
             current_h = torch.stack(next_h_states)
@@ -436,7 +425,7 @@ class MultilayerHeavySpectralLSTM(nn.Module):
     """
     A simple implementation of a multi-layer Heavy Spectral LSTM.
     """
-    def __init__(self, input_size, hidden_size, num_layers=2, dropout=0.0, batch_first=False):
+    def __init__(self, input_size, hidden_size, num_layers=2, batch_first=False):
         """
         Initializes the MultilayerHeavySpectralLSTM layer.
         This is a spectral LSTM with up to 4 layers in the gates and the option to have multiple layers of LSTM.
@@ -445,9 +434,6 @@ class MultilayerHeavySpectralLSTM(nn.Module):
             input_size (int): The number of expected features in the input `x`.
             hidden_size (int): The number of features in the hidden state `h`.
             num_layers (int): Number of recurrent layers.
-            dropout (float): If non-zero, introduces a Dropout layer on the outputs
-                             of each LSTM layer except the last layer, with dropout
-                             probability equal to `dropout`. Default: 0.0
             batch_first (bool): If True, then the input and output tensors are
                                 provided as (batch, seq, feature). Default: False
                                 (seq, batch, feature).
@@ -456,7 +442,6 @@ class MultilayerHeavySpectralLSTM(nn.Module):
         self.input_size = input_size
         self.hidden_size = hidden_size
         self.num_layers = num_layers
-        self.dropout_prob = dropout
         self.batch_first = batch_first
 
         self.cells = nn.ModuleList()
@@ -465,9 +450,6 @@ class MultilayerHeavySpectralLSTM(nn.Module):
             # Input size for the first layer is `input_size`, for others it's `hidden_size`
             layer_input_size = input_size if i == 0 else hidden_size
             self.cells.append(HeavySpectralLSTMCell(layer_input_size, hidden_size))
-
-        # Create dropout layer if needed
-        self.dropout = nn.Dropout(dropout) if dropout > 0.0 else None
 
     def forward(self, x, initial_states=None):
         """
@@ -521,9 +503,6 @@ class MultilayerHeavySpectralLSTM(nn.Module):
                 next_c_states.append(c_next)
 
                 layer_input = h_next
-
-                if self.dropout is not None and layer_idx < self.num_layers - 1:
-                    layer_input = self.dropout(layer_input)
 
             # Update hidden and cell states for next time step
             current_h = torch.stack(next_h_states)

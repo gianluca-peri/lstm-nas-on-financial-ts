@@ -311,7 +311,7 @@ class MultilayerLayerNormLSTM(nn.Module):
     """
     A multi-layer LSTM made of LayerNormLSTMCell (same loop as MultilayerSpectralLSTM).
     """
-    def __init__(self, input_size, hidden_size, num_layers=2, dropout=0.0, batch_first=False):
+    def __init__(self, input_size, hidden_size, num_layers=2, batch_first=False):
         """
         Initializes the MultilayerLayerNormLSTM layer.
 
@@ -319,9 +319,6 @@ class MultilayerLayerNormLSTM(nn.Module):
             input_size (int): The number of expected features in the input `x`.
             hidden_size (int): The number of features in the hidden state `h`.
             num_layers (int): Number of recurrent layers.
-            dropout (float): If non-zero, introduces a Dropout layer on the outputs
-                             of each LSTM layer except the last layer, with dropout
-                             probability equal to `dropout`. Default: 0.0
             batch_first (bool): If True, then the input and output tensors are
                                 provided as (batch, seq, feature). Default: False
                                 (seq, batch, feature).
@@ -334,9 +331,6 @@ class MultilayerLayerNormLSTM(nn.Module):
 
         # Input size for the first layer is `input_size`, for others it's `hidden_size`
         self.cells = nn.ModuleList([LayerNormLSTMCell(input_size if i == 0 else hidden_size, hidden_size) for i in range(num_layers)])
-
-        # Create dropout layer if needed
-        self.dropout = nn.Dropout(dropout) if dropout > 0.0 else None
 
     def forward(self, x, initial_states=None):
         """
@@ -368,10 +362,8 @@ class MultilayerLayerNormLSTM(nn.Module):
                 next_h_states.append(h_next)
                 next_c_states.append(c_next)
 
-                # The input for the next layer is the output of the current layer (with dropout, except after the last layer)
+                # The input for the next layer is the output of the current layer
                 layer_input = h_next
-                if self.dropout is not None and layer_idx < self.num_layers - 1:
-                    layer_input = self.dropout(layer_input)
 
             current_h = torch.stack(next_h_states)
             current_c = torch.stack(next_c_states)

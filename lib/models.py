@@ -105,11 +105,11 @@ class MultilayerLSTMClassifier(nn.Module):
     """
     A multi-layer LSTM classifier for time series data.
     """
-    def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.0):
+    def __init__(self, input_size, hidden_size, output_size, num_layers=2):
         super(MultilayerLSTMClassifier, self).__init__()
         # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
         self.input_norm = nn.BatchNorm1d(input_size)
-        self.lstm = nn.LSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
+        self.lstm = nn.LSTM(input_size, hidden_size, num_layers=num_layers, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
     def forward(self, x):
@@ -151,11 +151,11 @@ class MultilayerLayerNormLSTMClassifier(nn.Module):
     """
     A multi-layer LSTM classifier with a LayerNorm on the gates (fair direct space baseline for the MultilayerSpectralLSTMClassifier).
     """
-    def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.0):
+    def __init__(self, input_size, hidden_size, output_size, num_layers=2):
         super(MultilayerLayerNormLSTMClassifier, self).__init__()
         # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
         self.input_norm = nn.BatchNorm1d(input_size)
-        self.lstm = MultilayerLayerNormLSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
+        self.lstm = MultilayerLayerNormLSTM(input_size, hidden_size, num_layers=num_layers, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
     def forward(self, x):
@@ -176,11 +176,11 @@ class MultilayerSpectralLSTMClassifier(nn.Module):
     It applies SPARCS (SPectral ARChitecture Search) to start as a normal LSTM and
     then, if needed, it can expand to something that has a non-linearity in the gates.
     """
-    def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.0):
+    def __init__(self, input_size, hidden_size, output_size, num_layers=2):
         super(MultilayerSpectralLSTMClassifier, self).__init__()
         # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
         self.input_norm = nn.BatchNorm1d(input_size)
-        self.lstm = MultilayerSpectralLSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
+        self.lstm = MultilayerSpectralLSTM(input_size, hidden_size, num_layers=num_layers, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
     def forward(self, x):
@@ -224,11 +224,11 @@ class MultilayerHeavySpectralLSTMClassifier(nn.Module):
     A multi-layer heavy spectral LSTM classifier for time series data.
     It has up to 4 layers in the gates and the option to have multiple layers of LSTM.
     """
-    def __init__(self, input_size, hidden_size, output_size, num_layers=2, dropout=0.0):
+    def __init__(self, input_size, hidden_size, output_size, num_layers=2):
         super(MultilayerHeavySpectralLSTMClassifier, self).__init__()
         # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
         self.input_norm = nn.BatchNorm1d(input_size)
-        self.lstm = MultilayerHeavySpectralLSTM(input_size, hidden_size, num_layers=num_layers, dropout=dropout, batch_first=True)
+        self.lstm = MultilayerHeavySpectralLSTM(input_size, hidden_size, num_layers=num_layers, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
     
     def forward(self, x):

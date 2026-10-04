@@ -1,7 +1,7 @@
 """
 This module contains functions for training the models.
 Specifically it implements the training with gradient clipping and early stopping.
-It also implements spectral regularization (eigenvalues) and eigenvector norm regularization for spectral models.
+It also implements spectral regularization (eigenvalues) for spectral models.
 """
 
 import os
@@ -19,14 +19,6 @@ spectral_models = [
     'deepmultilayerspectrallstm',
     'multilayerheavyspectrallstm'
     ]
-
-def get_spectral_cells(model):
-    """
-    Returns the spectral LSTM cells of the model (one for single-layer models, one per layer for multi-layer models).
-    """
-    if hasattr(model.lstm, 'cell'):
-        return [model.lstm.cell]
-    return list(model.lstm.cells)
 
 def apply_spectral_regularization(model, model_name, spectral_reg_cost):
     """
@@ -66,25 +58,7 @@ def apply_spectral_regularization(model, model_name, spectral_reg_cost):
     
     return spectral_reg_cost * spectral_reg
 
-def apply_eigenvector_regularization(model, model_name, eigenvector_reg_cost):
-    """
-    Apply eigenvector norm regularization to spectral models.
-    The eigenvector of node j is column j of a varphi block (W_ij = (lambda_j - lambda_i) * varphi_ij), its
-    trainable part is pushed towards unit norm with the penalty sum_j (||varphi[:, j]|| - 1)^2.
-    This fixes the scale of the eigenvectors, so that the scale of the direct space weights lives in the eigenvalues.
-    """
-    if eigenvector_reg_cost == 0 or model_name not in spectral_models:
-        return 0.0
-
-    eigenvector_reg = 0.0
-    for cell in get_spectral_cells(model):
-        for name, param in cell.named_parameters():
-            if name.startswith('varphi'):
-                eigenvector_reg += torch.sum((torch.linalg.vector_norm(param, dim=0) - 1) ** 2)
-
-    return eigenvector_reg_cost * eigenvector_reg
-
-def do_one_epoch(model, model_name, criterion, optimizer, spectral_reg_cost, eigenvector_reg_cost, train_loader, device):
+def do_one_epoch(model, model_name, criterion, optimizer, spectral_reg_cost, train_loader, device):
     model.train()
     train_loss_list = []
     for inputs, targets in train_loader:
@@ -103,9 +77,6 @@ def do_one_epoch(model, model_name, criterion, optimizer, spectral_reg_cost, eig
         # Spectral regularization (if applicable)
         spectral_reg_loss = apply_spectral_regularization(model, model_name, spectral_reg_cost)
         loss += spectral_reg_loss
-
-        # Eigenvector norm regularization (if applicable)
-        loss += apply_eigenvector_regularization(model, model_name, eigenvector_reg_cost)
 
         # Backward pass
         loss.backward()
@@ -134,7 +105,7 @@ def get_validation_loss(model, criterion, validation_loader, device):
 
 
 def train_and_validate(
-        model, model_name, criterion, optimizer, spectral_reg_cost, eigenvector_reg_cost, train_loader, validation_loader, epochs, patience, lr_patience, lr_factor, device, results_folder_path
+        model, model_name, criterion, optimizer, spectral_reg_cost, train_loader, validation_loader, epochs, patience, lr_patience, lr_factor, device, results_folder_path
         ):
     train_losses = []
     validation_losses = []
@@ -152,7 +123,7 @@ def train_and_validate(
         t0 = datetime.now()
 
         # One epoch of training
-        train_loss = do_one_epoch(model, model_name, criterion, optimizer, spectral_reg_cost, eigenvector_reg_cost, train_loader, device)
+        train_loss = do_one_epoch(model, model_name, criterion, optimizer, spectral_reg_cost, train_loader, device)
 
         # Validation loss calculation
         validation_loss = get_validation_loss(model, criterion, validation_loader, device)
