@@ -14,6 +14,8 @@ class SimpleMLPClassifier(nn.Module):
     """
     def __init__(self, time_series_length, time_series_features_length, hidden_dim):
         super(SimpleMLPClassifier, self).__init__()
+        # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
+        self.input_norm = nn.BatchNorm1d(time_series_features_length)
         self.flatten = nn.Flatten()
         self.relu = nn.ReLU()
         self.fc1 = nn.Linear(time_series_length * time_series_features_length, hidden_dim)
@@ -21,6 +23,9 @@ class SimpleMLPClassifier(nn.Module):
         self.fc3 = nn.Linear(hidden_dim, 3)
 
     def forward(self, x):
+        # x is 4D here: (batch, channels, height, width), the channel dimension is collapsed to get (batch, sequence_length, features)
+        x = x.squeeze(1)
+        x = self.input_norm(x.transpose(1, 2)).transpose(1, 2)
         x = self.flatten(x)
         x = self.fc1(x)
         x = self.relu(x)
@@ -32,12 +37,13 @@ class SimpleMLPClassifier(nn.Module):
 class SimpleLSTMClassifier(nn.Module):
     """
     A simple LSTM classifier for time series data.
+    It uses the PyTorch nn.LSTM (one layer), the same implementation of the MultilayerLSTMClassifier.
     """
     def __init__(self, input_size, hidden_size, output_size):
         super(SimpleLSTMClassifier, self).__init__()
         # Per-feature normalization of the raw LOB input (prices and volumes have different scales)
         self.input_norm = nn.BatchNorm1d(input_size)
-        self.lstm = SimpleLSTM(input_size, hidden_size, batch_first=True)
+        self.lstm = nn.LSTM(input_size, hidden_size, batch_first=True)
         self.fc = nn.Linear(hidden_size, output_size)
 
     def forward(self, x):
@@ -311,7 +317,7 @@ class Deeplob(nn.Module):
         )
         
         # lstm layers
-        self.lstm = SimpleLSTM(input_size=192, hidden_size=64, batch_first=True)
+        self.lstm = nn.LSTM(input_size=192, hidden_size=64, batch_first=True)
         self.fc1 = nn.Linear(64, self.y_len)
 
     def forward(self, x):

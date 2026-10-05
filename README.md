@@ -38,15 +38,20 @@ If you plan to test multiple models you can then save the results in a subfolder
     ```
     global_results_folder/
         model_name_1/
-            subfolder_1/
-            subfolder_2/
+            run0/
+                train_log.txt
+                training_results/
+                test_results/
+                data_analysis_results/
+            run1/
+                ...
             ...
         model_name_2/
-            subfolder_1/
-            subfolder_2/
+            run0/
+                ...
             ...
         ...
     ```
-    before running the `global_confidence_test.py` script. The *model_names* should be choosen with care to not create confusion.
+    before running the `global_confidence_test.py` script. Each `runN` folder contains the outputs of one training run (the log and the three folders produced by `train.py`, `test.py` and `data_analysis.py`). The *model_names* should be choosen with care to not create confusion. If a model has more than one run, the global script plots the mean over the runs, with the standard deviation over the runs as error (shaded areas, and error bars in the accuracy vs action fraction plot).
 
 - Each of the 3 train or test scripts have at the beggining the line `os.environ["CUDA_VISIBLE_DEVICES"]=...` to specify which GPU to use. Change the number if you want to use a different GPU.
