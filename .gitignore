@@ -5,7 +5,7 @@ test_results/
 lib/__pycache__/
 train_log.txt
 populate_all_results_log.txt
-double_descent_results/
+config.yaml.backup
 Results/
 Old_*/
 temp/
