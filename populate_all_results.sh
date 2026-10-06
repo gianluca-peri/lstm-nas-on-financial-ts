@@ -30,6 +30,7 @@ log() {
 # Returns an error if the results folder does not have the expected structure
 check_results_folder() {
     for window in "$RESULTS_FOLDER"/*; do
+        [[ "$(basename "$window")" == "global_confidence_test.png" ]] && continue
         [[ -d "$window" && " ${FUTURE_WINDOWS[*]/#/future_window_} " == *" $(basename "$window") "* ]] || { log "ERROR: unexpected element $window"; return 1; }
         for model in "$window"/*; do
             [[ "$(basename "$model")" == "global_confidence_test.png" ]] && continue

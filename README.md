@@ -46,6 +46,7 @@ To populate the whole `global_results_folder` automatically (3 runs of every mod
                     training_results/
                     test_results/
                     data_analysis_results/
+                    global_confidence_test_results/
                 run1/
                     ...
                 ...
@@ -63,7 +64,8 @@ To populate the whole `global_results_folder` automatically (3 runs of every mod
             ...
         future_window_100/
             ...
+        global_confidence_test.png
     ```
-    before running the `global_confidence_test.py` script. Each `future_window_<k>` folder contains the models trained with that prediction horizon (`future_window_class` 0, 1, 2, 3, 4 in `config.yaml` correspond to k = 10, 20, 30, 50, 100), and each `runN` folder contains the outputs of one training run (the log and the three folders produced by `train.py`, `test.py` and `data_analysis.py`). Not all the future windows, models and runs need to be present. The *model_names* should be choosen with care to not create confusion. The global script makes one image for each future window folder, saved inside it; if a model has more than one run, it plots the mean over the runs, with the standard deviation over the runs as error (shaded areas, and error bars in the accuracy vs action fraction plot).
+    before running the `global_confidence_test.py` script. Each `future_window_<k>` folder contains the models trained with that prediction horizon (`future_window_class` 0, 1, 2, 3, 4 in `config.yaml` correspond to k = 10, 20, 30, 50, 100), and each `runN` folder contains the outputs of one training run (the log and the three folders produced by `train.py`, `test.py` and `data_analysis.py`, plus the `global_confidence_test_results` folder created by `global_confidence_test.py`). Not all the future windows, models and runs need to be present. The *model_names* should be choosen with care to not create confusion. The global script makes one image for each future window folder, saved inside it, and a single image with all the future windows (one row each), saved in the global result folder; if a model has more than one run, it plots the mean over the runs, with the standard error of the mean as error (shaded areas, and error bars in the accuracy vs action fraction plot). The predictions of each run on the test set are computed only once and cached in its `global_confidence_test_results` folder (they are computed again only if the model of the run is newer than its cache), so the plots can be changed and made again quickly.
 
 - Each of the 3 train or test scripts have at the beggining the line `os.environ["CUDA_VISIBLE_DEVICES"]=...` to specify which GPU to use. Change the number if you want to use a different GPU.
