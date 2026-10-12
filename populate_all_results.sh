@@ -14,7 +14,7 @@
 # When it is done, run global_confidence_test.py to make the plots of all the future windows.
 
 MODELS="mlp lstm multilayerlstm spectrallstm multilayerspectrallstm deeplob"
-NUMBER_OF_RUNS=3
+NUMBER_OF_RUNS=10
 FUTURE_WINDOWS=(10 20 30 50 100) # future window of each future_window_class (0, 1, 2, 3, 4) of config.yaml
 LOG_FILE=populate_all_results_log.txt
 

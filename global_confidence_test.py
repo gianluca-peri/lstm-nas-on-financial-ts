@@ -9,6 +9,8 @@ accuracy vs action fraction plot). For each future window, the results are saved
 threshold, accuracy vs action fraction) inside its future window folder, and a single image with all the future windows (one row each) is saved in the results folder.
 The confidence and correctness of every test prediction of each run are computed only once and cached in the global_confidence_test_results folder of the run
 (they are computed again only if the model of the run is newer than its cache), so the plots can be changed without testing the models again.
+In the plots the quantities have the standard names of the selective classification literature: the accuracy on the predictions above the threshold is the
+selective accuracy, the action fraction is the coverage, and the third plot is the accuracy-coverage curve.
 """
 
 import os
@@ -23,6 +25,7 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 import torch.nn.functional as F
 from matplotlib.lines import Line2D
+from matplotlib.ticker import MaxNLocator
 
 from lib.datasets import Dataset
 
@@ -31,6 +34,29 @@ CONFIDENCE_THRESHOLDS = np.round(np.arange(0.3, 0.91, 0.1), 1)
 
 # Future window (in time steps) of each future window folder -> future_window_class (as in config.yaml) used to select its labels
 FUTURE_WINDOW_CLASSES = {10: 0, 20: 1, 30: 2, 50: 3, 100: 4}
+
+# Name, color and marker of each model in the plots, in the order of the legend (a model folder not listed here is plotted with its folder name and a default style).
+# The colors are the Okabe-Ito colorblind safe palette, and every model has also its own marker, so the curves can be told apart without relying on the color alone
+MODEL_STYLES = {
+    'mlp': {'label': 'MLP', 'color': '#56B4E9', 'marker': 'X'},
+    'lstm': {'label': 'LSTM', 'color': '#E69F00', 'marker': 'o'},
+    'multilayerlstm': {'label': '2-layer LSTM', 'color': '#D55E00', 'marker': 's'},
+    'spectrallstm': {'label': 'SLSTM', 'color': '#009E73', 'marker': '^'},
+    'multilayerspectrallstm': {'label': '2-layer SLSTM', 'color': '#0072B2', 'marker': 'D'},
+    'deeplob': {'label': 'DeepLOB', 'color': '#CC79A7', 'marker': 'v'},
+}
+DEFAULT_MARKERS = ['P', '*', 'h', '<', '>', 'p']
+
+# Style of the plots (made to be readable when the image is scaled to the width of a page)
+LINE_STYLE = {'linewidth': 3, 'markersize': 10, 'markeredgecolor': 'black', 'markeredgewidth': 1}
+BORDER_WIDTH = 2.5
+GRID_STYLE = {'color': '0.6', 'linewidth': 1.2}
+
+# Geometry of the figures, in inches (3 subplots per row): changing these values is the way to change the space between the subplots
+FIGURE_WIDTH = 16
+LEFT_MARGIN, RIGHT_MARGIN, TOP_MARGIN, BOTTOM_MARGIN = 2.0, 0.25, 0.15, 1.1
+SUBPLOT_W_SPACE, SUBPLOT_H_SPACE = 2.3, 1.1 # horizontal and vertical space between the borders of two subplots (the tick labels and the axis labels are inside it)
+SUBPLOT_ASPECT = 0.75 # height / width of each subplot
 
 # Loading the config
 with open("config.yaml", "r") as file:
@@ -128,34 +154,61 @@ def get_model_statistics(model_path, future_window, model_label):
         statistics['sem_action_fractions'] = run_action_fractions.std(axis=0, ddof=1) / np.sqrt(statistics['runs'])
     return statistics
 
-def plot_future_window(axes, window_statistics, colors):
+def plot_future_window(axes, window_statistics, styles):
     """
-    Plots the statistics of all the models of a future window on a row of 3 axes (accuracy vs threshold, action fraction vs threshold, accuracy vs action fraction):
+    Plots the statistics of all the models of a future window on a row of 3 axes (selective accuracy vs threshold, coverage vs threshold, selective accuracy vs coverage):
     mean over the runs with the standard error of the mean as shaded area (first two plots) or horizontal and vertical error bars (third plot).
     """
-    ax_acc, ax_frac, ax_tradeoff = axes
-    for model_name, s in window_statistics.items():
-        color = colors[model_name]
-        ax_acc.plot(CONFIDENCE_THRESHOLDS, s['mean_accuracies'], marker='o', color=color, label=model_name)
-        ax_frac.plot(CONFIDENCE_THRESHOLDS, s['mean_action_fractions'], marker='o', color=color, label=model_name)
-        ax_tradeoff.errorbar(s['mean_action_fractions'], s['mean_accuracies'], xerr=s['sem_action_fractions'], yerr=s['sem_accuracies'], marker='o', capsize=3, color=color, label=model_name)
+    ax_acc, ax_cov, ax_tradeoff = axes
+    for model_name, style in styles.items():
+        if model_name not in window_statistics:
+            continue
+        s = window_statistics[model_name]
+        line_style = {'color': style['color'], 'marker': style['marker'], **LINE_STYLE}
+        ax_acc.plot(CONFIDENCE_THRESHOLDS, s['mean_accuracies'], **line_style)
+        ax_cov.plot(CONFIDENCE_THRESHOLDS, s['mean_action_fractions'], **line_style)
+        ax_tradeoff.errorbar(s['mean_action_fractions'], s['mean_accuracies'], xerr=s['sem_action_fractions'], yerr=s['sem_accuracies'], capsize=4, capthick=1.5, elinewidth=1.5, **line_style)
         if s['runs'] > 1:
-            ax_acc.fill_between(CONFIDENCE_THRESHOLDS, s['mean_accuracies'] - s['sem_accuracies'], s['mean_accuracies'] + s['sem_accuracies'], color=color, alpha=0.2)
-            ax_frac.fill_between(CONFIDENCE_THRESHOLDS, s['mean_action_fractions'] - s['sem_action_fractions'], s['mean_action_fractions'] + s['sem_action_fractions'], color=color, alpha=0.2)
+            ax_acc.fill_between(CONFIDENCE_THRESHOLDS, s['mean_accuracies'] - s['sem_accuracies'], s['mean_accuracies'] + s['sem_accuracies'], color=style['color'], alpha=0.25, linewidth=0)
+            ax_cov.fill_between(CONFIDENCE_THRESHOLDS, s['mean_action_fractions'] - s['sem_action_fractions'], s['mean_action_fractions'] + s['sem_action_fractions'], color=style['color'], alpha=0.25, linewidth=0)
 
-    ax_acc.set(xlabel='Confidence threshold', ylabel='Accuracy', title='Accuracy vs confidence threshold')
-    ax_frac.set(xlabel='Confidence threshold', ylabel='Action fraction', title='Action fraction vs confidence threshold')
-    ax_tradeoff.set(xlabel='Action fraction', ylabel='Accuracy', title='Accuracy vs action fraction')
+    ax_acc.set(xlabel=r'Confidence threshold $\tau$', ylabel='Selective accuracy')
+    ax_cov.set(xlabel=r'Confidence threshold $\tau$', ylabel='Coverage')
+    ax_tradeoff.set(xlabel='Coverage', ylabel='Selective accuracy')
+    for ax in (ax_acc, ax_cov):
+        # A labelled tick every two thresholds, and a grid line on every threshold
+        ax.set_xticks(CONFIDENCE_THRESHOLDS[::2])
+        ax.set_xticks(CONFIDENCE_THRESHOLDS, minor=True)
+    ax_tradeoff.xaxis.set_major_locator(MaxNLocator(nbins=4))
     for ax in axes:
-        ax.grid(alpha=0.6)
-        ax.set_box_aspect(1)
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 5, 10]))
+        ax.grid(which='both', **GRID_STYLE)
+        ax.set_axisbelow(True)
+        ax.tick_params(which='both', width=BORDER_WIDTH, length=7, color='black')
+        ax.tick_params(which='minor', length=4)
+        for spine in ax.spines.values():
+            spine.set_linewidth(BORDER_WIDTH)
+            spine.set_color('black')
 
-def add_legend(fig, model_names, colors):
+def make_figure(rows, top_margin=TOP_MARGIN):
     """
-    Adds a single legend with the given models at the bottom of the figure.
+    Creates a figure with the given number of rows of 3 subplots, with the geometry set by the constants at the top of the script.
     """
-    handles = [Line2D([], [], marker='o', color=colors[model_name], label=model_name) for model_name in model_names]
-    fig.legend(handles=handles, loc='lower center', ncol=len(handles), frameon=False)
+    subplot_width = (FIGURE_WIDTH - LEFT_MARGIN - RIGHT_MARGIN - 2 * SUBPLOT_W_SPACE) / 3
+    subplot_height = SUBPLOT_ASPECT * subplot_width
+    figure_height = top_margin + rows * subplot_height + (rows - 1) * SUBPLOT_H_SPACE + BOTTOM_MARGIN
+    fig, axes = plt.subplots(rows, 3, figsize=(FIGURE_WIDTH, figure_height), squeeze=False)
+    fig.subplots_adjust(left=LEFT_MARGIN / FIGURE_WIDTH, right=1 - RIGHT_MARGIN / FIGURE_WIDTH, bottom=BOTTOM_MARGIN / figure_height, top=1 - top_margin / figure_height,
+                        wspace=SUBPLOT_W_SPACE / subplot_width, hspace=SUBPLOT_H_SPACE / subplot_height)
+    return fig, axes
+
+def add_legend(fig, model_names, styles, y):
+    """
+    Adds a single legend with the given models at the bottom of the figure (y is the position of its top, in figure fraction).
+    """
+    handles = [Line2D([], [], color=style['color'], marker=style['marker'], label=style['label'], **LINE_STYLE) for model_name, style in styles.items() if model_name in model_names]
+    legend = fig.legend(handles=handles, loc='upper center', bbox_to_anchor=(0.5, y), ncol=len(handles), fancybox=False, edgecolor='black', framealpha=1, handlelength=2.5, columnspacing=1.5)
+    legend.get_frame().set_linewidth(BORDER_WIDTH)
 
 #----------------------------------------------------------------------------------------------
 
@@ -192,39 +245,45 @@ for window_folder in window_folders:
 if len(statistics) == 0:
     raise Exception(f"No trained models found in '{results_folder}'. Exiting.")
 
-# Every model has the same color in all the plots
+# Every model has the same name, color and marker in all the plots: the ones of MODEL_STYLES, in its order, then the unlisted models with a default style
 all_models = sorted({model_name for window_statistics in statistics.values() for model_name in window_statistics})
-colors = {model_name: plt.cm.tab10(i % 10) for i, model_name in enumerate(all_models)}
+styles = {model_name: style for model_name, style in MODEL_STYLES.items() if model_name in all_models}
+for i, model_name in enumerate(model_name for model_name in all_models if model_name not in MODEL_STYLES):
+    styles[model_name] = {'label': model_name, 'color': plt.cm.tab10(i % 10), 'marker': DEFAULT_MARKERS[i % len(DEFAULT_MARKERS)]}
 
 # Pyplot specs
 
-# font size
-plt.rcParams.update({'font.size': 18})
+# Times-like font (as in the IEEE papers) and font sizes
+plt.rcParams.update({
+    'font.family': 'STIXGeneral', 'mathtext.fontset': 'stix',
+    'font.size': 22, 'axes.labelsize': 24, 'axes.labelpad': 10, 'xtick.labelsize': 21, 'ytick.labelsize': 21, 'legend.fontsize': 22
+})
 
 # One image for each future window, saved inside its folder
 for future_window, window_statistics in statistics.items():
-    fig, axes = plt.subplots(1, 3, figsize=(17, 5))
-    plot_future_window(axes, window_statistics, colors)
-    add_legend(fig, window_statistics.keys(), colors)
-    fig.suptitle(f'Future window {future_window}')
-    fig.tight_layout(w_pad=5, rect=(0, 0.08, 1, 1))
+    fig, axes = make_figure(1, top_margin=0.9)
+    plot_future_window(axes[0], window_statistics, styles)
+    fig.suptitle(f'Prediction horizon $k = {future_window}$', fontsize=26, y=0.98)
+    add_legend(fig, window_statistics.keys(), styles, y=0)
     output_path = os.path.join(results_folder, f'future_window_{future_window}', 'global_confidence_test.png')
-    fig.savefig(output_path, dpi=150, bbox_inches='tight')
+    fig.savefig(output_path, dpi=300, bbox_inches='tight')
     plt.close(fig)
     print(f"Saved plot to {output_path}")
 
 # A single image with all the future windows, one row each, saved in the results folder
-fig, axes = plt.subplots(len(statistics), 3, figsize=(20, 5 * len(statistics)), squeeze=False)
+fig, axes = make_figure(len(statistics))
 for row, (future_window, window_statistics) in zip(axes, statistics.items()):
-    plot_future_window(row, window_statistics, colors)
-    row[0].annotate(f'Future window {future_window}', xy=(-0.45, 0.5), xycoords='axes fraction', rotation=90, va='center', ha='center', fontsize=22)
-# The titles of the columns are shown only on the first row
-for row in axes[1:]:
+    plot_future_window(row, window_statistics, styles)
+    row[0].annotate(f'$k = {future_window}$', xy=(0, 0.5), xycoords='axes fraction', xytext=(-130, 0), textcoords='offset points', rotation=90, va='center', ha='center', fontsize=28)
+# The labels of the x axes are shown only on the last row
+for row in axes[:-1]:
     for ax in row:
-        ax.set_title('')
-add_legend(fig, all_models, colors)
-fig.tight_layout(w_pad=5, h_pad=2, rect=(0.03, 0.8 / (5 * len(statistics)), 1, 1))
+        ax.set_xlabel('')
+# The labels of the y axes of each column are aligned, whatever the width of the tick labels of each row
+for column in axes.T:
+    fig.align_ylabels(column)
+add_legend(fig, all_models, styles, y=0)
 output_path = os.path.join(results_folder, 'global_confidence_test.png')
-fig.savefig(output_path, dpi=150, bbox_inches='tight')
+fig.savefig(output_path, dpi=300, bbox_inches='tight')
 plt.close(fig)
 print(f"Saved plot to {output_path}")
