@@ -6,7 +6,9 @@ tested on the labels of that horizon. For each run and each confidence threshold
 (the fraction of test samples for which the model made a prediction above the confidence threshold); for each model it then plots the mean over its runs and,
 if there is more than one run, the standard error of the mean over the runs (shaded area in the first two plots, horizontal and vertical error bars in the
 accuracy vs action fraction plot). For each future window, the results are saved as a single image with 3 plots (accuracy vs threshold, action fraction vs
-threshold, accuracy vs action fraction) inside its future window folder, and a single image with all the future windows (one row each) is saved in the results folder.
+threshold, accuracy vs action fraction) inside its future window folder, and a single image with all the future windows (one row each) is saved in the results folder,
+together with a simpler zoomed image (global_confidence_test_zoom.png) with only the accuracy vs action fraction plots of all the future windows, side by side,
+with only the thresholds from ZOOM_MIN_THRESHOLD on and without the models in ZOOM_EXCLUDED_MODELS.
 The confidence and correctness of every test prediction of each run are computed only once and cached in the global_confidence_test_results folder of the run
 (they are computed again only if the model of the run is newer than its cache), so the plots can be changed without testing the models again.
 In the plots the quantities have the standard names of the selective classification literature: the accuracy on the predictions above the threshold is the
@@ -31,6 +33,12 @@ from lib.datasets import Dataset
 
 # Setting the confidence thresholds for the global test
 CONFIDENCE_THRESHOLDS = np.round(np.arange(0.3, 0.91, 0.1), 1)
+
+# The zoomed image (global_confidence_test_zoom.png) shows only the selective accuracy vs coverage plots, one for each future window side by side,
+# with only the thresholds from ZOOM_MIN_THRESHOLD on (and so only the coverages of these thresholds), without the models in ZOOM_EXCLUDED_MODELS
+ZOOM_MIN_THRESHOLD = 0.6
+ZOOM_EXCLUDED_MODELS = ['mlp']
+ZOOM_SUBPLOT_WIDTH, ZOOM_SUBPLOT_HEIGHT = 4.2, 4.4 # in inches
 
 # Future window (in time steps) of each future window folder -> future_window_class (as in config.yaml) used to select its labels
 FUTURE_WINDOW_CLASSES = {10: 0, 20: 1, 30: 2, 50: 3, 100: 4}
@@ -181,14 +189,20 @@ def plot_future_window(axes, window_statistics, styles):
         ax.set_xticks(CONFIDENCE_THRESHOLDS, minor=True)
     ax_tradeoff.xaxis.set_major_locator(MaxNLocator(nbins=4))
     for ax in axes:
-        ax.yaxis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 5, 10]))
-        ax.grid(which='both', **GRID_STYLE)
-        ax.set_axisbelow(True)
-        ax.tick_params(which='both', width=BORDER_WIDTH, length=7, color='black')
-        ax.tick_params(which='minor', length=4)
-        for spine in ax.spines.values():
-            spine.set_linewidth(BORDER_WIDTH)
-            spine.set_color('black')
+        style_axis(ax)
+
+def style_axis(ax):
+    """
+    Sets the y ticks, the grid and the borders of a subplot.
+    """
+    ax.yaxis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 5, 10]))
+    ax.grid(which='both', **GRID_STYLE)
+    ax.set_axisbelow(True)
+    ax.tick_params(which='both', width=BORDER_WIDTH, length=7, color='black')
+    ax.tick_params(which='minor', length=4)
+    for spine in ax.spines.values():
+        spine.set_linewidth(BORDER_WIDTH)
+        spine.set_color('black')
 
 def make_figure(rows, top_margin=TOP_MARGIN):
     """
@@ -284,6 +298,32 @@ for column in axes.T:
     fig.align_ylabels(column)
 add_legend(fig, all_models, styles, y=0)
 output_path = os.path.join(results_folder, 'global_confidence_test.png')
+fig.savefig(output_path, dpi=300, bbox_inches='tight')
+plt.close(fig)
+print(f"Saved plot to {output_path}")
+
+# A single image with the selective accuracy vs coverage plots of all the future windows side by side (sharing the y axis), zoomed on the thresholds
+# from ZOOM_MIN_THRESHOLD on and without the models in ZOOM_EXCLUDED_MODELS, saved in the results folder
+selected = CONFIDENCE_THRESHOLDS >= ZOOM_MIN_THRESHOLD
+zoom_styles = {model_name: style for model_name, style in styles.items() if model_name not in ZOOM_EXCLUDED_MODELS}
+fig, axes = plt.subplots(1, len(statistics), figsize=(ZOOM_SUBPLOT_WIDTH * len(statistics), ZOOM_SUBPLOT_HEIGHT), sharey=True, squeeze=False)
+for ax, (future_window, window_statistics) in zip(axes[0], statistics.items()):
+    for model_name, style in zoom_styles.items():
+        if model_name not in window_statistics:
+            continue
+        s = window_statistics[model_name]
+        # The sems are None if there is only one run
+        xerr, yerr = (None, None) if s['runs'] == 1 else (s['sem_action_fractions'][selected], s['sem_accuracies'][selected])
+        ax.errorbar(s['mean_action_fractions'][selected], s['mean_accuracies'][selected], xerr=xerr, yerr=yerr, capsize=4, capthick=1.5, elinewidth=1.5,
+                    color=style['color'], marker=style['marker'], **LINE_STYLE)
+    ax.set_title(f'$k = {future_window}$', fontsize=26)
+    ax.set_xlabel('Coverage')
+    ax.xaxis.set_major_locator(MaxNLocator(nbins=4))
+    style_axis(ax)
+axes[0, 0].set_ylabel('Selective accuracy')
+fig.tight_layout(w_pad=1.5)
+add_legend(fig, zoom_styles.keys(), zoom_styles, y=0)
+output_path = os.path.join(results_folder, 'global_confidence_test_zoom.png')
 fig.savefig(output_path, dpi=300, bbox_inches='tight')
 plt.close(fig)
 print(f"Saved plot to {output_path}")

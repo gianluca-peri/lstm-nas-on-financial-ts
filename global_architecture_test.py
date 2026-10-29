@@ -1,8 +1,9 @@
 """
 This script analyses the architecture learned by the spectral models stored in the results folder (as in config.yaml), with the structure described in the README
 (future_window_<k>/<model>/run<i>/). It makes two images, saved in the results folder, each one with a grid of histograms: one row for each future window and one
-column for each spectral model in SPECTRAL_MODELS. In each histogram the values of all the runs of the model are put together, and the multilayer model has one
-histogram (with its own color) for each layer.
+column for each spectral model in SPECTRAL_MODELS. Each histogram is computed for every run of the model (with the same bins), and the bars show the mean over the
+runs of the number of hidden neurons in each bin, with the standard error of the mean over the runs as error bars (if there is more than one run). The multilayer
+model has one histogram (with its own color) for each layer.
 - global_architecture_test_eigenvalues.png: histograms of the modulus of the non linear eigenvalues |l2_j| (the ones initialized to 0) of the hidden nodes j of the gates.
 - global_architecture_test_relevances.png: histograms of the relevances of the hidden nodes j of the gates. Given the direct space weights W21 (input -> hidden)
   and W32 (hidden -> output) of the gates, every path i -> j -> k from the input to the output has the weight gamma_ijk = |W21[j, i]| * |W32[k, j]|, and the relevance
@@ -17,6 +18,7 @@ import yaml
 import torch
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.colors import to_rgb
 from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator
 
@@ -57,7 +59,7 @@ def get_cell_quantities(cell):
 
 def get_model_quantities(model_path):
     """
-    Returns, for each layer, the |l2_j| and the R_j of all the runs of a model (put together), or None if there are no trained runs.
+    Returns, for each layer, the |l2_j| and the R_j of all the runs of a model (an array of shape (runs, hidden neurons) for each layer), or None if there are no trained runs.
     """
     eigenvalues, relevances = [], []
     for run_name in sorted(f for f in os.listdir(model_path) if os.path.isdir(os.path.join(model_path, f))):
@@ -77,8 +79,8 @@ def get_model_quantities(model_path):
     if len(eigenvalues) == 0:
         return None
     return {'runs': len(eigenvalues[0]),
-            'eigenvalues': [np.concatenate(values) for values in eigenvalues],
-            'relevances': [np.concatenate(values) for values in relevances]}
+            'eigenvalues': [np.stack(values) for values in eigenvalues],
+            'relevances': [np.stack(values) for values in relevances]}
 
 def layer_colors(number_of_layers):
     return [SINGLE_LAYER_COLOR] if number_of_layers == 1 else LAYER_COLORS[:number_of_layers]
@@ -88,7 +90,7 @@ def make_image(quantities, quantity, xlabel, output_path):
     Makes the grid of histograms (one row for each future window, one column for each spectral model) of the given quantity ('eigenvalues' or 'relevances').
     """
     future_windows = sorted({future_window for future_window, _ in quantities})
-    fig, axes = plt.subplots(len(future_windows), len(SPECTRAL_MODELS), figsize=(7 * len(SPECTRAL_MODELS), 4.2 * len(future_windows)), squeeze=False)
+    fig, axes = plt.subplots(len(future_windows), len(SPECTRAL_MODELS), figsize=(8 * len(SPECTRAL_MODELS), 4.4 * len(future_windows)), squeeze=False)
 
     for row, future_window in zip(axes, future_windows):
         for ax, model_name in zip(row, SPECTRAL_MODELS):
@@ -97,24 +99,35 @@ def make_image(quantities, quantity, xlabel, output_path):
                 ax.set_axis_off()
                 continue
             values = q[quantity]
-            # The same bins for all the layers of the subplot, from 0 (both quantities are non negative) to the largest value
-            bins = np.linspace(0, np.concatenate(values).max(), NUMBER_OF_BINS + 1)
-            for layer_values, color in zip(values, layer_colors(len(values))):
-                ax.hist(layer_values, bins=bins, color=color, alpha=0.6 if len(values) > 1 else 1, edgecolor='black', linewidth=0.6)
+            # The same bins for all the runs and all the layers of the subplot, from 0 (both quantities are non negative) to the largest value
+            bins = np.linspace(0, max(layer_values.max() for layer_values in values), NUMBER_OF_BINS + 1)
+            centers, width = (bins[:-1] + bins[1:]) / 2, bins[1] - bins[0]
+            for layer, (layer_values, color) in enumerate(zip(values, layer_colors(len(values)))):
+                # Histogram of each run, then mean and standard error of the mean over the runs of the number of hidden neurons in each bin
+                counts = np.array([np.histogram(run_values, bins=bins)[0] for run_values in layer_values])
+                mean_counts = counts.mean(axis=0)
+                ax.bar(centers, mean_counts, width=width, color=color, alpha=0.6 if len(values) > 1 else 1, edgecolor='black', linewidth=0.6)
+                if q['runs'] > 1:
+                    sem_counts = counts.std(axis=0, ddof=1) / np.sqrt(q['runs'])
+                    # Error bars only on the non empty bins, darker than the bars and shifted a bit for each layer, so that the ones of different layers do not overlap
+                    shown = mean_counts > 0
+                    offset = (layer - (len(values) - 1) / 2) * width / 3
+                    ax.errorbar(centers[shown] + offset, mean_counts[shown], yerr=sem_counts[shown], fmt='none', ecolor=0.6 * np.array(to_rgb(color)), elinewidth=1.2, capsize=2)
+            # Log scale, down to a bit less than the smallest non zero mean (one hidden neuron in one run); a lower error bar reaching 0 goes to the bottom of the plot
             ax.set_yscale('log')
-            ax.text(1, 1.03, f"{q['runs']} runs", transform=ax.transAxes, ha='right', va='bottom', fontsize=16)
-            ax.xaxis.set_major_locator(MaxNLocator(nbins=5))
+            ax.set_ylim(bottom=0.5 / q['runs'])
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=4))
             ax.grid(**GRID_STYLE)
             ax.set_axisbelow(True)
             ax.tick_params(width=BORDER_WIDTH, length=7, color='black')
             for spine in ax.spines.values():
                 spine.set_linewidth(BORDER_WIDTH)
                 spine.set_color('black')
-        row[0].set_ylabel('Number of nodes')
-        row[0].annotate(f'$k = {future_window}$', xy=(0, 0.5), xycoords='axes fraction', xytext=(-120, 0), textcoords='offset points', rotation=90, va='center', ha='center', fontsize=28)
+        row[0].set_ylabel('# hidden neurons')
+        row[0].annotate(f'$k = {future_window}$', xy=(0, 0.5), xycoords='axes fraction', xytext=(-135, 0), textcoords='offset points', rotation=90, va='center', ha='center', fontsize=36)
 
     for ax, model_label in zip(axes[0], SPECTRAL_MODELS.values()):
-        ax.set_title(model_label, fontsize=26, pad=35)
+        ax.set_title(model_label, fontsize=34, pad=15)
     for ax in axes[-1]:
         ax.set_xlabel(xlabel)
     fig.align_ylabels(axes[:, 0])
@@ -124,7 +137,9 @@ def make_image(quantities, quantity, xlabel, output_path):
     handles = [Patch(facecolor=SINGLE_LAYER_COLOR, edgecolor='black', label='SLSTM')]
     handles += [Patch(facecolor=color, edgecolor='black', alpha=0.6, label=f'2-layer SLSTM, layer {layer + 1}') for layer, color in enumerate(layer_colors(max(max_layers, 2)))]
     fig.tight_layout(rect=(0.04, 0.04, 1, 1), h_pad=2.5, w_pad=2.5)
-    legend = fig.legend(handles=handles, loc='upper center', bbox_to_anchor=(0.5, 0.03), ncol=len(handles), fancybox=False, edgecolor='black', framealpha=1)
+    # The legend is centered on the panels (not on the figure, which has the k annotations on the left)
+    center = (axes[0, 0].get_position().x0 + axes[0, -1].get_position().x1) / 2
+    legend = fig.legend(handles=handles, loc='upper center', bbox_to_anchor=(center, 0.03), ncol=len(handles), handlelength=1.5, columnspacing=1.2, fancybox=False, edgecolor='black', framealpha=1)
     legend.get_frame().set_linewidth(BORDER_WIDTH)
 
     fig.savefig(output_path, dpi=300, bbox_inches='tight')
@@ -157,17 +172,17 @@ for window_folder in window_folders:
             continue
         quantities[(future_window, model_name)] = q
         for layer, (eigenvalues, relevances) in enumerate(zip(q['eigenvalues'], q['relevances'])):
-            print(f"{window_folder}/{model_name} layer {layer + 1}: {q['runs']} runs, {len(eigenvalues)} nodes, "
+            print(f"{window_folder}/{model_name} layer {layer + 1}: {q['runs']} runs, {eigenvalues.shape[1]} hidden neurons per run, "
                   f"median |l2| {np.median(eigenvalues):.2e}, max |l2| {eigenvalues.max():.2e}, median R {np.median(relevances):.2e}, max R {relevances.max():.2e}")
 
 if len(quantities) == 0:
     raise Exception(f"No trained spectral models found in '{results_folder}'. Exiting.")
 
-# Pyplot specs: Times-like font (as in the IEEE papers) and font sizes, as in global_confidence_test.py
+# Pyplot specs: Times-like font (as in the IEEE papers), as in global_confidence_test.py, and big font sizes, so that the grid of histograms is readable
 plt.rcParams.update({
     'font.family': 'STIXGeneral', 'mathtext.fontset': 'stix',
-    'font.size': 22, 'axes.labelsize': 24, 'axes.labelpad': 10, 'xtick.labelsize': 21, 'ytick.labelsize': 21, 'legend.fontsize': 22
+    'font.size': 28, 'axes.labelsize': 32, 'axes.labelpad': 10, 'xtick.labelsize': 27, 'ytick.labelsize': 27, 'legend.fontsize': 28
 })
 
-make_image(quantities, 'eigenvalues', r'$|\lambda^{(2)}_j|$', os.path.join(results_folder, 'global_architecture_test_eigenvalues.png'))
-make_image(quantities, 'relevances', r'Relevance $R_j = \sum_{ik} |w_{ij}|\,|w_{jk}|$', os.path.join(results_folder, 'global_architecture_test_relevances.png'))
+make_image(quantities, 'eigenvalues', 'Eigenvalue norm', os.path.join(results_folder, 'global_architecture_test_eigenvalues.png'))
+make_image(quantities, 'relevances', 'Relevance', os.path.join(results_folder, 'global_architecture_test_relevances.png'))
