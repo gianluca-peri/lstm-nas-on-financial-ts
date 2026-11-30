@@ -12,12 +12,9 @@ from datetime import datetime
 
 # Models with spectral LSTM cells (the only ones affected by the spectral regularizations)
 spectral_models = [
-    'spectraldeeplob',
     'spectrallstm',
-    'heavyspectrallstm',
     'multilayerspectrallstm',
-    'deepmultilayerspectrallstm',
-    'multilayerheavyspectrallstm'
+    'deepmultilayerspectrallstm'
     ]
 
 def apply_spectral_regularization(model, model_name, spectral_reg_cost):
@@ -34,14 +31,8 @@ def apply_spectral_regularization(model, model_name, spectral_reg_cost):
     
     spectral_reg = 0.0
     
-    # Determine which parameters to regularize based on model type
-    heavy_models = ['heavyspectrallstm', 'multilayerheavyspectrallstm']
-    if model_name in heavy_models:
-        # Heavy models: regularize l2_diag and l3_diag (exclude l4_diag which is last)
-        params_to_regularize = ['l2_diag', 'l3_diag']
-    else:
-        # Regular spectral models: regularize l2_diag only (exclude l3_diag which is last)
-        params_to_regularize = ['l2_diag']
+    # Only l2_diag is regularized (l3_diag, the last one, is excluded)
+    params_to_regularize = ['l2_diag']
     
     # Handle single-layer spectral models
     if hasattr(model, 'lstm') and hasattr(model.lstm, 'cell'):

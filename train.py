@@ -65,8 +65,8 @@ print('Creating the datasets...')
 dataset_train = Dataset(data=train, k=config['future_window_class'], T=100)
 dataset_val = Dataset(data=val, k=config['future_window_class'], T=100)
 
-# The custom spectral LSTMs and their LayerNorm baselines are compiled with torch.compile (their Python time loop is very slow otherwise), the other models are not
-compiled_models = ['spectrallstm', 'multilayerspectrallstm', 'deepmultilayerspectrallstm', 'heavyspectrallstm', 'multilayerheavyspectrallstm', 'layernormlstm', 'multilayerlayernormlstm']
+# The custom spectral LSTMs are compiled with torch.compile (their Python time loop is very slow otherwise), the other models are not
+compiled_models = ['spectrallstm', 'multilayerspectrallstm', 'deepmultilayerspectrallstm']
 use_compile = config['model'] in compiled_models
 
 # Creating the dataloaders
@@ -76,10 +76,7 @@ train_loader = torch.utils.data.DataLoader(dataset=dataset_train, batch_size=con
 val_loader = torch.utils.data.DataLoader(dataset=dataset_val, batch_size=config['batch_size'], shuffle=False)
 
 # Selecting the model to use
-if config['model'] == 'spectraldeeplob':
-    print('Using Spectral Deeplob model')
-    model = models.SpectralDeeplob(y_len = dataset_train.num_classes)
-elif config['model'] == 'deeplob':
+if config['model'] == 'deeplob':
     print('Using DeepLOB model')
     model = models.Deeplob(y_len = dataset_train.num_classes)
 elif config['model'] == 'spectrallstm':
@@ -88,12 +85,6 @@ elif config['model'] == 'spectrallstm':
 elif config['model'] == 'multilayerlstm':
     print('Using Multilayer LSTM model')
     model = models.MultilayerLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2)
-elif config['model'] == 'layernormlstm':
-    print('Using LayerNorm LSTM model')
-    model = models.LayerNormLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
-elif config['model'] == 'multilayerlayernormlstm':
-    print('Using Multilayer LayerNorm LSTM model')
-    model = models.MultilayerLayerNormLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2)
 elif config['model'] == 'multilayerspectrallstm':
     print('Using Multilayer Spectral LSTM model')
     model = models.MultilayerSpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2)
@@ -103,18 +94,9 @@ elif config['model'] == 'deepmultilayerspectrallstm':
 elif config['model'] == 'lstm':
     print('Using Simple LSTM model')
     model = models.SimpleLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
-elif config['model'] == 'heavyspectrallstm':
-    print('Using Heavy Spectral LSTM model')
-    model = models.HeavySpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
-elif config['model'] == 'multilayerheavyspectrallstm':
-    print('Using Multilayer Heavy Spectral LSTM model')
-    model = models.MultilayerHeavySpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2)
 elif config['model'] == 'mlp':
     print('Using MLP model')
     model = models.SimpleMLPClassifier(time_series_length=100, time_series_features_length=40, hidden_dim=64)
-elif config['model'] == 'mlplstm':
-    print('Using MLP LSTM model')
-    model = models.MLPLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)
 else:
     raise Exception('Unknown model selected in config.yaml. Exiting.')
 
