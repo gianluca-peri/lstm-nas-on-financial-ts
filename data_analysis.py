@@ -11,6 +11,7 @@ from matplotlib import pyplot as plt
 import numpy as np
 
 from lib.evaluation import get_spectral_cells
+from lib.trainings import spectral_models
 from lib.plotting import plot_loss_curves, plot_spectral_cells_eigenvalues
 
 # Eigenvalues of the spectral cells: parameter name -> (plot title, file name)
@@ -36,6 +37,6 @@ val_losses = np.loadtxt(os.path.join(config['training_results_folder_path'], 'va
 plot_loss_curves(train_losses, val_losses, output_folder)
 
 # Eigenvalue histograms (spectral models only)
-if config['model'] in ['spectrallstm', 'multilayerspectrallstm', 'deepmultilayerspectrallstm']:
+if config['model'] in spectral_models:
     model = torch.load(os.path.join(config['training_results_folder_path'], 'best_val_model_pytorch'), weights_only=False)
     plot_spectral_cells_eigenvalues(get_spectral_cells(model), SPECTRAL_PARAMS, output_folder)

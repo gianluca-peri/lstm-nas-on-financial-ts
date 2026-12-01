@@ -18,7 +18,7 @@ import numpy as np
 
 from lib.datasets import Dataset
 from lib import models
-from lib.trainings import train_and_validate
+from lib.trainings import train_and_validate, spectral_models
 
 # Loading the config
 with open("config.yaml", "r") as file:
@@ -66,8 +66,7 @@ dataset_train = Dataset(data=train, k=config['future_window_class'], T=100)
 dataset_val = Dataset(data=val, k=config['future_window_class'], T=100)
 
 # The custom spectral LSTMs are compiled with torch.compile (their Python time loop is very slow otherwise), the other models are not
-compiled_models = ['spectrallstm', 'multilayerspectrallstm', 'deepmultilayerspectrallstm']
-use_compile = config['model'] in compiled_models
+use_compile = config['model'] in spectral_models
 
 # Creating the dataloaders
 # The last smaller training batch is always dropped (compiled models need a fixed batch shape)
@@ -88,9 +87,6 @@ elif config['model'] == 'multilayerlstm':
 elif config['model'] == 'multilayerspectrallstm':
     print('Using Multilayer Spectral LSTM model')
     model = models.MultilayerSpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=2)
-elif config['model'] == 'deepmultilayerspectrallstm':
-    print('Using Deep Multilayer Spectral LSTM model')
-    model = models.MultilayerSpectralLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes, num_layers=3)
 elif config['model'] == 'lstm':
     print('Using Simple LSTM model')
     model = models.SimpleLSTMClassifier(input_size=40, hidden_size=64, output_size=dataset_train.num_classes)

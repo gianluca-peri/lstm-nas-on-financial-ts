@@ -10,12 +10,8 @@ import torch
 import numpy as np
 from datetime import datetime
 
-# Models with spectral LSTM cells (the only ones affected by the spectral regularizations)
-spectral_models = [
-    'spectrallstm',
-    'multilayerspectrallstm',
-    'deepmultilayerspectrallstm'
-    ]
+# Models with spectral LSTM cells: the only ones affected by the spectral regularization, compiled in train.py and with eigenvalue plots in data_analysis.py
+spectral_models = ['spectrallstm', 'multilayerspectrallstm']
 
 def apply_spectral_regularization(model, model_name, spectral_reg_cost):
     """
