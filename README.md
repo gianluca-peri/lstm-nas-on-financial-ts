@@ -20,7 +20,7 @@ The main test dataset for this project is the *FI-2010 dataset*, in line with th
    conda create -n deeplob python=3.13
    conda activate deeplob
    ```
-3. Install PyTorch 2.8.0 with the build for your hardware (pick the CUDA version supported by your driver, see the [PyTorch install page](https://pytorch.org/get-started/previous-versions/)), for example:
+3. Install PyTorch 2.8.0 with the build for your hardware (pick the CUDA version supported by your driver, see the [PyTorch install page](https://pytorch.org/get-started/locally/)), for example:
 
    ```bash
    # NVIDIA GPU with CUDA 12.6 (the setup used for the results)

@@ -3,8 +3,7 @@
 # Fills the results folder (global_results_folder_path of config.yaml) with NUMBER_OF_RUNS runs of every model in MODELS,
 # for every future window: <results folder>/future_window_<k>/<model>/run<i>/.
 #
-# Usage: ./populate_all_results.sh (with the project environment active). It runs in the background, survives the closing
-# of the terminal, and writes progress and errors in LOG_FILE.
+# Usage: ./populate_all_results.sh (with the project environment active). It runs in the background, survives the closing of the terminal, and writes progress and errors in LOG_FILE.
 #
 # - Runs already present are skipped, so the script can be relaunched to resume or to add runs.
 # - Before starting it checks the results folder, and stops if something is wrong (e.g. an incomplete run).
@@ -75,8 +74,8 @@ main() {
                 sed -i -E "s/^model: '[a-z]+'/model: '$model'/; s/^future_window_class: [0-9]/future_window_class: $class/" config.yaml
 
                 python3 -u train.py > train_log.txt 2>&1 || { log "ERROR: train.py failed for $run_folder, see train_log.txt"; exit 1; }
-                python3 test.py > /dev/null 2>&1 || { log "ERROR: test.py failed for $run_folder"; exit 1; }
-                python3 data_analysis.py > /dev/null 2>&1 || { log "ERROR: data_analysis.py failed for $run_folder"; exit 1; }
+                python3 test.py > /dev/null || { log "ERROR: test.py failed for $run_folder, error above"; exit 1; }
+                python3 data_analysis.py > /dev/null || { log "ERROR: data_analysis.py failed for $run_folder, error above"; exit 1; }
 
                 # Moving the outputs into the run folder
                 mkdir -p "$run_folder"
@@ -89,6 +88,7 @@ main() {
     log "All runs done, now run global_confidence_test.py and global_architecture_test.py"
 }
 
-# Running main in the background, ignoring the hangup signal (like nohup), so it survives the closing of the terminal
-( trap '' HUP; main ) > /dev/null 2>&1 < /dev/null &
+# Running main in the background, ignoring the hangup signal (like nohup), so it survives the closing of the terminal.
+# Standard output is discarded, errors go to LOG_FILE (standard input is already /dev/null for background commands of a script)
+( trap '' HUP; main ) > /dev/null 2>> "$LOG_FILE" &
 echo "Population started in the background (PID $!), progress and errors in $LOG_FILE"
